@@ -1,6 +1,6 @@
 export type Language = 'es' | 'en';
 export type ThemeMode = 'dark' | 'light';
-export type ActiveTab = 'today' | 'stats' | 'habits';
+export type ActiveTab = 'today' | 'habits';
 
 export type FocusMode = 'normal' | 'strict' | 'no_scroll' | 'no_scroll_normal';
 export type FocusStatus = 'inactive' | 'active';

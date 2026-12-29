@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public final class MainActivity extends Activity {
+    static final String OPEN_HABITS = "com.focus.antiscroll.OPEN_HABITS";
     private static final String HOST = "focus.android.local";
     private StepReader stepReader;
     private WebView web;
@@ -88,7 +89,7 @@ public final class MainActivity extends Activity {
         }
         setContentView(content);
         content.requestApplyInsets();
-        web.loadUrl("https://" + HOST + "/");
+        web.loadUrl("https://" + HOST + "/" + (OPEN_HABITS.equals(getIntent().getAction()) ? "?tab=habits" : ""));
     }
 
     @Override protected void onDestroy() {

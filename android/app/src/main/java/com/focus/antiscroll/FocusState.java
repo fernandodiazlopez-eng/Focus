@@ -85,7 +85,8 @@ final class FocusState {
         if (stored.optLong("pauseEndsAt") > now || used >= WINDOW) return true;
         long availableFrom = Math.max(date.atStartOfDay(zone).toInstant().toEpochMilli(),
             stored.optLong("windowOpenedAt"));
-        long charge = Math.min(Math.min(duration, now - availableFrom), WINDOW - used);
+        long interval = Math.min(duration, now - availableFrom);
+        long charge = Math.min(interval, WINDOW - used);
         if (charge <= 0) return false;
 
         put(stored, "windowUsed", used + charge);
@@ -93,7 +94,9 @@ final class FocusState {
         JSONObject networks = stored.optJSONObject("usedByNetwork");
         put(networks, network, networks.optLong(network) + charge);
         if (used + charge == WINDOW && stored.optInt("windowIndex") == 1) {
-            put(stored, "pauseEndsAt", now + PAUSE);
+            long midnight = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+            long windowFinishedAt = now - (interval - charge);
+            put(stored, "pauseEndsAt", Math.min(windowFinishedAt + PAUSE, midnight));
         }
 
         JSONObject history = parse(prefs(context).getString("history", "{}"));
@@ -128,8 +131,12 @@ final class FocusState {
     static synchronized JSONObject snapshot(Context context) {
         JSONObject result = new JSONObject();
         long now = System.currentTimeMillis();
-        LocalDate date = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate();
-        put(result, "daily", present(day(context, date, now)));
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
+        JSONObject daily = present(day(context, date, now));
+        long midnight = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        if (daily.optLong("pauseEndsAt") > midnight) put(daily, "pauseEndsAt", midnight);
+        put(result, "daily", daily);
         put(result, "history", parse(prefs(context).getString("history", "{}")));
         return result;
     }

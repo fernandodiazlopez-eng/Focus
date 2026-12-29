@@ -38,10 +38,17 @@ export function ActivateFocusDialog({
   const t = TRANSLATIONS[language].activateDialog;
 
   const noScroll = selectedMode === 'no_scroll' || selectedMode === 'no_scroll_normal';
-  const es = language === 'es';
+  const usesPin = selectedMode === 'strict' || selectedMode === 'no_scroll';
+
+  const selectMode = (blockScroll: boolean, requirePin: boolean) => {
+    setSelectedMode(blockScroll
+      ? (requirePin ? 'no_scroll' : 'no_scroll_normal')
+      : (requirePin ? 'strict' : 'normal'));
+    setPinError(null);
+  };
 
   const handleConfirm = () => {
-    if (selectedMode === 'normal' || selectedMode === 'no_scroll_normal') {
+    if (!usesPin) {
       onConfirm(selectedMode);
       return;
     }
@@ -91,94 +98,53 @@ export function ActivateFocusDialog({
             </button>
           </div>
 
-          <div className="space-y-2.5" role="radiogroup" aria-label={t.title}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedMode === 'normal'}
-              onClick={() => {
-                setSelectedMode('normal');
-                setPinError(null);
-              }}
-              className={`w-full text-left border p-4 transition-colors duration-150 ${
-                selectedMode === 'normal'
-                  ? 'border-black bg-black/[0.04] dark:border-white dark:bg-white/[0.06]'
-                  : 'border-black/12 dark:border-white/12 bg-white dark:bg-[#101010]'
-              }`}
+          <fieldset className="min-w-0 space-y-2.5" aria-label={t.scrollOptions}>
+            {[false, true].map((blockScroll) => {
+              const selected = noScroll === blockScroll;
+              return (
+                <label key={String(blockScroll)} className="block cursor-pointer">
+                  <input
+                    type="radio"
+                    name="focus-scroll-limit"
+                    checked={selected}
+                    onChange={() => selectMode(blockScroll, usesPin)}
+                    className="peer sr-only"
+                  />
+                  <span className={`flex items-center justify-between gap-3 border p-4 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${
+                    selected ? 'border-current bg-current/5' : 'border-current/15'
+                  }`}>
+                    <span>
+                      <span className="block text-sm font-semibold">
+                        {blockScroll ? t.noScrollTitle : t.limitedScroll}
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed opacity-75">
+                        {blockScroll ? t.noScrollDesc : t.limitDetails}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                      selected ? 'border-current' : 'border-current/25'
+                    }`}>
+                      {selected && <Check className="h-3 w-3" />}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+
+          <label className="block space-y-1.5 text-xs font-medium">
+            <span>{t.deactivationLabel}</span>
+            <select
+              className="block min-h-[44px] w-full border border-current/20 bg-white px-3 text-sm dark:bg-[#121212]"
+              value={usesPin ? 'pin' : 'wait'}
+              onChange={(event) => selectMode(noScroll, event.target.value === 'pin')}
             >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold">{t.normalTitle}</span>
-                <span
-                  className={`h-5 w-5 rounded-full border flex items-center justify-center shrink-0 ${
-                    selectedMode === 'normal'
-                      ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                      : 'border-black/25 dark:border-white/25'
-                  }`}
-                >
-                  {selectedMode === 'normal' && <Check className="h-3 w-3" />}
-                </span>
-              </div>
-              <p className="mt-1 text-sm font-medium">{t.limitedScroll}</p>
-              <p className="mt-1 text-xs text-black/65 dark:text-white/65 leading-relaxed">
-                {t.normalDesc}
-              </p>
-            </button>
+              <option value="wait">{t.deactivationWait}</option>
+              <option value="pin">{t.deactivationPin}</option>
+            </select>
+          </label>
 
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedMode === 'strict'}
-              onClick={() => {
-                setSelectedMode('strict');
-                setPinError(null);
-              }}
-              className={`w-full text-left border p-4 transition-colors duration-150 ${
-                selectedMode === 'strict'
-                  ? 'border-black bg-black/[0.04] dark:border-white dark:bg-white/[0.06]'
-                  : 'border-black/12 dark:border-white/12 bg-white dark:bg-[#101010]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold">{t.strictTitle}</span>
-                <span
-                  className={`h-5 w-5 rounded-full border flex items-center justify-center shrink-0 ${
-                    selectedMode === 'strict'
-                      ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                      : 'border-black/25 dark:border-white/25'
-                  }`}
-                >
-                  {selectedMode === 'strict' && <Check className="h-3 w-3" />}
-                </span>
-              </div>
-              <p className="mt-1 text-sm font-medium">{t.limitedScroll}</p>
-              <p className="mt-1 text-xs text-black/65 dark:text-white/65 leading-relaxed">
-                {t.strictDesc}
-              </p>
-            </button>
-            <button type="button" role="radio" aria-checked={noScroll}
-              onClick={() => { setSelectedMode('no_scroll_normal'); setPinError(null); }}
-              className={"w-full border p-4 text-left " + (noScroll ? 'border-current' : 'border-black/12 dark:border-white/12')}>
-              <div className="text-sm font-semibold">{t.noScrollTitle}</div>
-              <p className="mt-1 text-sm font-medium">{t.noScrollDesc}</p>
-            </button>
-          </div>
-          <p className="text-xs leading-relaxed opacity-75">{t.limitDetails}</p>
-
-          {noScroll && (
-            <label className="block space-y-1 text-xs">
-              <span>{es ? 'Cómo quieres desactivarlo' : 'How to turn it off'}</span>
-              <select className="block min-h-[44px] w-full border bg-white px-3 dark:bg-[#121212]"
-                value={selectedMode} onChange={(event) => {
-                  setSelectedMode(event.target.value === 'no_scroll' ? 'no_scroll' : 'no_scroll_normal');
-                  setPinError(null);
-                }}>
-                <option value="no_scroll_normal">{es ? 'Esperar 15 minutos' : 'Wait 15 minutes'}</option>
-                <option value="no_scroll">{es ? 'Introducir PIN' : 'Enter PIN'}</option>
-              </select>
-            </label>
-          )}
-
-          {(selectedMode === 'strict' || selectedMode === 'no_scroll') && (
+          {usesPin && (
             <div className="space-y-3 pt-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1.5">

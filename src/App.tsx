@@ -4,7 +4,6 @@ import {
   ActiveTab,
   AppBlockMethod,
   DailyFocusState,
-  DailyHistoryEntry,
   FocusConfig,
   FocusMode,
   IndependentAppBlock,
@@ -16,7 +15,6 @@ import { TRANSLATIONS } from './i18n';
 import {
   loadConfig,
   loadDailyState,
-  loadHistory,
   loadLanguage,
   loadTheme,
   nativeFocusBridge,
@@ -28,7 +26,6 @@ import {
 import { TopBar } from './components/TopBar';
 import { BottomDock } from './components/BottomDock';
 import { TodayView } from './components/TodayView';
-import { StatsView } from './components/StatsView';
 import { ActivateFocusDialog } from './components/ActivateFocusDialog';
 import { ManageFocusDialog } from './components/ManageFocusDialog';
 import { AppBlockerDialog } from './components/AppBlockerDialog';
@@ -38,11 +35,11 @@ import { HabitsView } from './components/HabitsView';
 export default function App() {
   const [language, setLanguage] = useState<Language>(loadLanguage);
   const [theme, setTheme] = useState<ThemeMode>(loadTheme);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('today');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'habits' ? 'habits' : 'today'
+  );
   const [config, setConfig] = useState<FocusConfig>(loadConfig);
   const [dailyState, setDailyState] = useState<DailyFocusState>(loadDailyState);
-  const [history, setHistory] =
-    useState<Record<string, DailyHistoryEntry>>(loadHistory);
 
   const [isActivateOpen, setIsActivateOpen] = useState(false);
   const [isManageOpen, setIsManageOpen] = useState(false);
@@ -67,7 +64,6 @@ export default function App() {
       const snapshot = nativeFocusBridge.getSnapshot();
       if (snapshot) {
         setDailyState(snapshot.daily);
-        setHistory(snapshot.history);
         void nativeFocusBridge.getPermissionsStatus?.().then((status) => setPermissionGranted(status.accessibility));
       } else {
         setDailyState((previous) => reconcileDailyState(previous, now));
@@ -241,23 +237,9 @@ export default function App() {
                   onOpenAppBlocker={(method) => void openProtectionSetup(() => setAppBlockDialogMethod(method))}
                 />
               </motion.div>
-            ) : activeTab === 'habits' ? (
+            ) : (
               <motion.div key="habits" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <HabitsView language={language} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="stats"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <StatsView
-                  language={language}
-                  dailyState={dailyState}
-                  history={history}
-                />
               </motion.div>
             )}
           </AnimatePresence>
@@ -267,7 +249,6 @@ export default function App() {
           activeTab={activeTab}
           onChangeTab={setActiveTab}
           todayLabel={t.tabs.today}
-          statsLabel={t.tabs.stats}
           habitsLabel={language === 'es' ? 'Hábitos' : 'Habits'}
         />
 

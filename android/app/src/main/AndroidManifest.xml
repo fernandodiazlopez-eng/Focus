@@ -23,6 +23,7 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <receiver android:name=".HabitReminderReceiver" android:exported="false" />
         <service android:name=".FocusService" android:label="Focus" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

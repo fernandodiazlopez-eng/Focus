@@ -8,13 +8,14 @@ La versión 0.1.29 detecta Inicio al abrir o recuperar Instagram y abre el feed 
 
 [Cómo funciona](#cómo-funciona) · [Compilar la APK](#compilar-la-apk-de-prueba) · [Reportar un fallo](https://github.com/fernandodiazlopez-eng/Focus/issues/new)
 
-**English.** Focus is an Android screen-time tool with automatic feed limits, a no-scroll mode, per-app blocking and on-device usage statistics. Feed detection is experimental and has been tested on a Pixel 8a. Testing on other Android devices is welcome.
+**English.** Focus is an Android screen-time tool with automatic feed limits, a no-scroll mode, per-app blocking and habit streaks. Feed detection is experimental and has been tested on a Pixel 8a. Testing on other Android devices is welcome.
 
 ## Cómo funciona
 
-- **Normal** y **Estricto** permiten dos bloques de 15 minutos de feed al día, con una pausa de dos horas entre ellos. Focus cuenta el uso automáticamente. Normal se desactiva tras una espera de 15 minutos y Estricto pide un PIN.
-- **Sin scroll** bloquea los feeds compatibles desde el primer segundo. Al activarlo puedes elegir la espera o el PIN.
-- **Estadísticas** muestra el tiempo de feed que Focus ha medido. Las estadísticas y las reglas se guardan en el dispositivo.
+- **Hasta 30 minutos de scroll al día** permite dos bloques de 15 minutos con una pausa de dos horas entre ellos. El límite se reinicia a medianoche.
+- **Sin scroll** bloquea los feeds compatibles desde el primer segundo.
+- En ambos casos eliges si para desactivar Focus prefieres esperar 15 minutos o introducir un PIN.
+- **Hábitos** muestra tus rachas y te avisa si pierdes una. Tras dos días, Focus puede recordarte que la retomes si sigue pendiente. Los avisos requieren permiso de notificaciones.
 
 El anti-scroll está en pruebas. Focus usa el servicio de Accesibilidad de Android, con autorización, para identificar la aplicación abierta y reconocer los controles de las pantallas compatibles. La detección puede variar según la versión de cada red y el dispositivo. La versión actual se ha probado en un Pixel 8a.
 

@@ -56,9 +56,9 @@ export function ManageFocusDialog({
   if (!open) return null;
 
   const t = TRANSLATIONS[language].manageDialog;
-  const noScroll = language === 'es' ? 'Sin scroll' : 'No scroll';
-  const usesWait = mode === 'normal' || mode === 'no_scroll_normal';
   const actT = TRANSLATIONS[language].activateDialog;
+  const noScroll = actT.noScrollTitle;
+  const usesWait = mode === 'normal' || mode === 'no_scroll_normal';
 
   const handleConfirmStrictPin = () => {
     if (pinInput.trim() !== strictPin) {
@@ -108,7 +108,9 @@ export function ManageFocusDialog({
                 {t.title}
               </h2>
               <p className="text-xs text-black/55 dark:text-white/55">
-                {mode === 'normal' ? t.currentNormal : (mode === 'no_scroll' || mode === 'no_scroll_normal') ? noScroll : t.currentStrict}
+                {mode === 'no_scroll' || mode === 'no_scroll_normal'
+                  ? `${noScroll} · ${usesWait ? actT.deactivationWait : actT.deactivationPin}`
+                  : usesWait ? t.currentNormal : t.currentStrict}
               </p>
             </div>
             <button

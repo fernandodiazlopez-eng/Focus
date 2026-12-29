@@ -110,7 +110,7 @@ public final class FocusService extends AccessibilityService {
 
     private void check() {
         long elapsed = SystemClock.elapsedRealtime();
-        long duration = Math.min(750, elapsed - lastCheck);
+        long duration = elapsed - lastCheck;
         lastCheck = elapsed;
         String previousFeed = lastFeed;
         lastFeed = "";
@@ -183,7 +183,8 @@ public final class FocusService extends AccessibilityService {
             return;
         }
         lastFeed = app;
-        if (FocusState.consume(this, network, app.equals(previousFeed) ? duration : 0, now)) {
+        // A delayed sample after sleep or a stalled process does not prove continuous use.
+        if (FocusState.consume(this, network, app.equals(previousFeed) && duration <= 1500 ? duration : 0, now)) {
             lastFeed = "";
             intervene(elapsed, false, root, app, instagramReel);
         }

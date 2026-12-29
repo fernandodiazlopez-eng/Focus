@@ -1,12 +1,11 @@
 import React from 'react';
-import { Clock, BarChart2, Flame } from 'lucide-react';
+import { Clock, Flame } from 'lucide-react';
 import { ActiveTab } from '../types';
 
 interface BottomDockProps {
   activeTab: ActiveTab;
   onChangeTab: (tab: ActiveTab) => void;
   todayLabel: string;
-  statsLabel: string;
   habitsLabel: string;
 }
 
@@ -14,12 +13,10 @@ export function BottomDock({
   activeTab,
   onChangeTab,
   todayLabel,
-  statsLabel,
   habitsLabel,
 }: BottomDockProps) {
   const tabs = [
     { id: 'today', label: todayLabel, Icon: Clock },
-    { id: 'stats', label: statsLabel, Icon: BarChart2 },
     { id: 'habits', label: habitsLabel, Icon: Flame },
   ] as const;
   return (
@@ -27,7 +24,7 @@ export function BottomDock({
       aria-label="Primary"
       className="fixed bottom-0 left-0 right-0 z-30 border-t border-black/12 dark:border-white/12 bg-[#FAFAFA]/92 dark:bg-[#050505]/92 backdrop-blur-md pb-safe"
     >
-      <div className="mx-auto grid h-[60px] max-w-3xl grid-cols-3 items-center gap-2 px-4 sm:px-6">
+      <div className="mx-auto grid h-[60px] max-w-3xl grid-cols-2 items-center gap-2 px-4 sm:px-6">
         {tabs.map(({ id, label, Icon }) => (
           <button
             key={id}

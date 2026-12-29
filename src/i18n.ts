@@ -6,7 +6,6 @@ export const TRANSLATIONS: Record<
     brand: string;
     tabs: {
       today: string;
-      stats: string;
     };
     topBar: {
       settingsLabel: string;
@@ -24,6 +23,7 @@ export const TRANSLATIONS: Record<
       availableWord: string;
       pauseLead: string;
       pauseDetail: string;
+      pauseDetailMidnight: string;
       exhaustedLead: string;
       exhaustedDetail: string;
       pendingDeactivationBeforeTime: string;
@@ -45,14 +45,14 @@ export const TRANSLATIONS: Record<
     };
     activateDialog: {
       title: string;
+      scrollOptions: string;
       limitedScroll: string;
       limitDetails: string;
-      normalTitle: string;
-      normalDesc: string;
-      strictTitle: string;
-      strictDesc: string;
       noScrollTitle: string;
       noScrollDesc: string;
+      deactivationLabel: string;
+      deactivationWait: string;
+      deactivationPin: string;
       pinLabel: string;
       pinConfirmLabel: string;
       pinPlaceholder: string;
@@ -110,18 +110,6 @@ export const TRANSLATIONS: Record<
       disableBlock: string;
       close: string;
     };
-    stats: {
-      title: string;
-      usedTodayLabel: string;
-      ofMaxDaily: string;
-      byNetworkTitle: string;
-      weeklyTitle: string;
-      emptyToday: string;
-      emptyWeekly: string;
-      exemptTitle: string;
-      exemptBody: string;
-      minUnit: string;
-    };
     settings: {
       title: string;
       advancedTitle: string;
@@ -154,7 +142,6 @@ export const TRANSLATIONS: Record<
     brand: 'focus',
     tabs: {
       today: 'Hoy',
-      stats: 'Estadísticas',
     },
     topBar: {
       settingsLabel: 'Ajustes',
@@ -163,25 +150,26 @@ export const TRANSLATIONS: Record<
       inactiveTitle: 'Focus desactivado',
       inactiveSubtitle:
         'Actívalo para limitar el scroll automático en redes compatibles a 30 min al día.',
-      activeNormal: 'Focus activo · Normal',
-      activeStrict: 'Focus activo · Estricto',
+      activeNormal: 'Focus activo · Espera de 15 min',
+      activeStrict: 'Focus activo · Con PIN',
       activateButton: 'Activar Focus',
       manageButton: 'Gestionar Focus',
       rulesSummary:
         '15 min iniciales de scroll · Pausa automática de 2 h · Máximo 30 min diarios',
       exemptSummary:
         'Focus limita los feeds compatibles de Instagram, TikTok y YouTube. Mensajes y búsqueda siguen disponibles.',
-      usedTodayWord: 'min usados hoy',
-      availableWord: 'min disponibles',
+      usedTodayWord: 'usados hoy',
+      availableWord: 'disponibles en este bloque',
       pauseLead: 'Vuelves a tener 15 min a las',
       pauseDetail: '15 min usados hoy · Pausa automática de 2 h',
+      pauseDetailMidnight: 'A medianoche se reinicia el límite diario.',
       exhaustedLead: 'min usados hoy · Disponible mañana',
       exhaustedDetail:
         'Límite diario de 30 min completado. Mensajes y búsqueda siguen disponibles.',
       pendingDeactivationBeforeTime: 'Focus se desactivará a las',
       cancelRequest: 'Cancelar solicitud',
       strictPinActiveHint:
-        'Protegido con PIN. Necesitarás introducirlo para desactivar o volver a Normal.',
+        'Necesitarás tu PIN para desactivar Focus o cambiar el modo.',
       appBlockTitle: 'Bloquear apps',
       appBlockDesc:
         'Bloqueador independiente para aplicaciones concretas, aparte del límite de scroll.',
@@ -199,15 +187,14 @@ export const TRANSLATIONS: Record<
     },
     activateDialog: {
       title: 'Elige cómo quieres usar Focus',
+      scrollOptions: 'Límite de scroll',
       limitedScroll: 'Hasta 30 minutos de scroll al día',
-      limitDetails: 'Los 30 minutos se reparten en dos bloques de 15 minutos, con una pausa de 2 horas entre ellos.',
-      normalTitle: 'Normal · Espera de 15 min',
-      normalDesc: 'Para desactivar Focus, tendrás que esperar 15 minutos.',
-      strictTitle: 'Estricto · Con PIN',
-      strictDesc:
-        'Para desactivar Focus o volver a Normal, necesitarás introducir tu PIN.',
+      limitDetails: 'Dos bloques de 15 minutos, con una pausa de 2 horas entre ellos.',
       noScrollTitle: 'Sin scroll',
-      noScrollDesc: '0 minutos al día. Los feeds compatibles se bloquean desde el primer segundo.',
+      noScrollDesc: 'Bloquea los feeds compatibles desde el primer segundo.',
+      deactivationLabel: '¿Cómo quieres desactivar Focus?',
+      deactivationWait: 'Esperar 15 minutos',
+      deactivationPin: 'Introducir un PIN',
       pinLabel: 'Configurar PIN',
       pinConfirmLabel: 'Confirmar PIN',
       pinPlaceholder: 'Mínimo 4 dígitos',
@@ -218,18 +205,18 @@ export const TRANSLATIONS: Record<
     },
     manageDialog: {
       title: 'Gestionar Focus',
-      currentNormal: 'Focus activo · Normal (espera de 15 min)',
-      currentStrict: 'Focus activo · Estricto (protegido con PIN)',
+      currentNormal: '30 min de scroll al día · Espera de 15 min',
+      currentStrict: '30 min de scroll al día · Con PIN',
       deactivateIn15Title: 'Desactivar en 15 min',
       deactivateIn15Desc:
         'Focus seguirá activo durante 15 minutos antes de desactivarse.',
-      switchToStrictTitle: 'Cambiar a Estricto · Con PIN',
+      switchToStrictTitle: 'Usar PIN para desactivar',
       switchToStrictDesc:
-        'Protege la desactivación y el regreso a Normal mediante un PIN.',
+        'Necesitarás tu PIN para desactivar Focus o cambiar el modo.',
       pendingBeforeTime: 'Focus se desactivará a las',
       cancelRequest: 'Cancelar solicitud',
-      backToNormalWithPin: 'Volver a Normal',
-      backToNormalDesc: 'Requiere introducir tu PIN para pasar a modo Normal.',
+      backToNormalWithPin: 'Usar la espera de 15 minutos',
+      backToNormalDesc: 'Introduce tu PIN para cambiar a 30 minutos de scroll al día con espera para desactivar.',
       deactivateWithPin: 'Desactivar con PIN',
       deactivateWithPinDesc: 'Requiere introducir tu PIN para apagar Focus.',
       enterPinPrompt: 'Introduce tu PIN para confirmar',
@@ -268,19 +255,6 @@ export const TRANSLATIONS: Record<
       activateBlock: 'Guardar bloqueo',
       disableBlock: 'Desactivar bloqueo',
       close: 'Cerrar',
-    },
-    stats: {
-      title: 'Estadísticas',
-      usedTodayLabel: 'Scroll usado hoy',
-      ofMaxDaily: 'de 30 min diarios',
-      byNetworkTitle: 'Redes compatibles hoy',
-      weeklyTitle: 'Últimos 7 días',
-      emptyToday: 'Aún no has usado tiempo de scroll hoy.',
-      emptyWeekly: 'Aún no hay datos de scroll esta semana.',
-      exemptTitle: 'Siempre disponibles',
-      exemptBody:
-        'Mensajes y búsqueda no consumen saldo de scroll.',
-      minUnit: 'min',
     },
     settings: {
       title: 'Ajustes',
@@ -326,7 +300,6 @@ export const TRANSLATIONS: Record<
     brand: 'focus',
     tabs: {
       today: 'Today',
-      stats: 'Stats',
     },
     topBar: {
       settingsLabel: 'Settings',
@@ -335,25 +308,26 @@ export const TRANSLATIONS: Record<
       inactiveTitle: 'Focus is off',
       inactiveSubtitle:
         'Turn it on to limit infinite feed scrolling on compatible networks to 30 min a day.',
-      activeNormal: 'Focus active · Normal',
-      activeStrict: 'Focus active · Strict',
+      activeNormal: 'Focus active · 15 min wait',
+      activeStrict: 'Focus active · PIN',
       activateButton: 'Activate Focus',
       manageButton: 'Manage Focus',
       rulesSummary:
         '15 min initial scroll · Automatic 2 h pause · 30 min daily maximum',
       exemptSummary:
         'Focus limits supported feeds in Instagram, TikTok and YouTube. Messages and search stay available.',
-      usedTodayWord: 'min used today',
-      availableWord: 'min available',
+      usedTodayWord: 'used today',
+      availableWord: 'available in this window',
       pauseLead: '15 min available again at',
       pauseDetail: '15 min used today · Automatic 2 h pause',
+      pauseDetailMidnight: 'Your daily limit resets at midnight.',
       exhaustedLead: 'min used today · Available tomorrow',
       exhaustedDetail:
         'Daily 30 min limit reached. Messages and search remain available.',
       pendingDeactivationBeforeTime: 'Focus will turn off at',
       cancelRequest: 'Cancel request',
       strictPinActiveHint:
-        'Protected with PIN. Required to turn off Focus or return to Normal.',
+        'You will need your PIN to turn off Focus or change modes.',
       appBlockTitle: 'Block apps',
       appBlockDesc:
         'Independent blocker for specific apps, separate from the daily scroll limit.',
@@ -371,15 +345,14 @@ export const TRANSLATIONS: Record<
     },
     activateDialog: {
       title: 'Choose how to use Focus',
+      scrollOptions: 'Scroll limit',
       limitedScroll: 'Up to 30 minutes of scroll per day',
-      limitDetails: 'The 30 minutes are split into two 15-minute windows with a 2-hour break between them.',
-      normalTitle: 'Normal · 15 min wait',
-      normalDesc: 'To turn off Focus, you will need to wait 15 minutes.',
-      strictTitle: 'Strict · With PIN',
-      strictDesc:
-        'To turn off Focus or return to Normal, you will need to enter your PIN.',
+      limitDetails: 'Two 15-minute windows with a 2-hour break between them.',
       noScrollTitle: 'No scroll',
-      noScrollDesc: '0 minutes per day. Supported feeds are blocked from the first second.',
+      noScrollDesc: 'Blocks supported feeds immediately.',
+      deactivationLabel: 'How do you want to turn off Focus?',
+      deactivationWait: 'Wait 15 minutes',
+      deactivationPin: 'Enter a PIN',
       pinLabel: 'Set PIN',
       pinConfirmLabel: 'Confirm PIN',
       pinPlaceholder: 'At least 4 digits',
@@ -390,17 +363,17 @@ export const TRANSLATIONS: Record<
     },
     manageDialog: {
       title: 'Manage Focus',
-      currentNormal: 'Focus active · Normal (15 min wait)',
-      currentStrict: 'Focus active · Strict (PIN protected)',
+      currentNormal: '30 min of scroll per day · 15 min wait',
+      currentStrict: '30 min of scroll per day · PIN',
       deactivateIn15Title: 'Turn off in 15 min',
       deactivateIn15Desc: 'Focus stays active for 15 minutes before turning off.',
-      switchToStrictTitle: 'Switch to Strict · With PIN',
+      switchToStrictTitle: 'Use a PIN to turn off Focus',
       switchToStrictDesc:
-        'Protects turning off or switching back to Normal with a PIN.',
+        'You will need your PIN to turn off Focus or change modes.',
       pendingBeforeTime: 'Focus will turn off at',
       cancelRequest: 'Cancel request',
-      backToNormalWithPin: 'Return to Normal',
-      backToNormalDesc: 'Requires entering your PIN to return to Normal mode.',
+      backToNormalWithPin: 'Use the 15-minute wait',
+      backToNormalDesc: 'Enter your PIN to switch to 30 minutes of scroll per day with a wait to turn off Focus.',
       deactivateWithPin: 'Turn off with PIN',
       deactivateWithPinDesc: 'Requires entering your PIN to turn off Focus.',
       enterPinPrompt: 'Enter your PIN to confirm',
@@ -439,19 +412,6 @@ export const TRANSLATIONS: Record<
       activateBlock: 'Save block',
       disableBlock: 'Turn off block',
       close: 'Close',
-    },
-    stats: {
-      title: 'Stats',
-      usedTodayLabel: 'Scroll used today',
-      ofMaxDaily: 'of 30 min daily',
-      byNetworkTitle: 'Compatible networks today',
-      weeklyTitle: 'Last 7 days',
-      emptyToday: 'No scroll time recorded today yet.',
-      emptyWeekly: 'No scroll data recorded this week yet.',
-      exemptTitle: 'Always available',
-      exemptBody:
-        'Messages and search do not consume scroll balance.',
-      minUnit: 'min',
     },
     settings: {
       title: 'Settings',

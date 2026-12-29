@@ -1,5 +1,6 @@
 package com.focus.antiscroll;
 
+import android.app.AlarmManager;
 import android.app.AppOpsManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -26,8 +27,12 @@ final class HabitState {
     private static final String CHANNEL = "habit_streaks";
     private static final long DAY = 86400000;
     private static final long FIVE_MINUTES = 300000;
+    private static final long REMINDER_INTERVAL = 2 * DAY;
+    private static final long RECHECK_INTERVAL = DAY / 2;
+    private static final String[] HABITS = {"focus", "night", "walk"};
     static final long STEP_GOAL = 1500;
     private static long nextNightCheck;
+    private static boolean remindersRestored;
 
     HabitState() {
     }
@@ -48,10 +53,15 @@ final class HabitState {
         return ((NotificationManager) context.getSystemService(NotificationManager.class)).areNotificationsEnabled();
     }
 
-    private static void complete(SharedPreferences p, SharedPreferences.Editor edit, String key, int units) {
+    private static void complete(Context context, SharedPreferences p, SharedPreferences.Editor edit, String key, int units) {
         int previous = p.getInt(key, 0);
         int count = previous + units;
         edit.putInt(key, count);
+        if (p.contains(reminderKey(key))) {
+            edit.remove(reminderKey(key));
+            notificationManager(context).cancel(key, 1);
+            notificationManager(context).cancel(key, 2);
+        }
         if (count / 21 > previous / 21) {
             edit.putBoolean(key + "_wildcard", true);
         }
@@ -66,36 +76,106 @@ final class HabitState {
         return p.getInt(key, 0);
     }
 
-    private static void notifyLoss(Context context, String key, int lost) {
-        String title;
-        StringBuilder sb;
-        String str;
-        if (lost == 0 || !hasNotifications(context)) {
-            return;
+    private static String reminderKey(String habit) {
+        return habit + "_reminder_due";
+    }
+
+    private static NotificationManager notificationManager(Context context) {
+        return context.getSystemService(NotificationManager.class);
+    }
+
+    private static String habitTitle(String habit, boolean spanish) {
+        switch (habit) {
+            case "focus": return spanish ? "Focus activo" : "Focus active";
+            case "night": return spanish ? "Buen horario" : "Good sleep schedule";
+            default: return spanish ? "Dar una vuelta" : "Go outside";
         }
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) {
-            return;
-        }
-        boolean es = !prefs(context).getString("language", "es").equals("en");
-        if (key.equals("focus")) {
-            title = es ? "Focus activo" : "Focus active";
-        } else if (key.equals("night")) {
-            title = es ? "Buen horario" : "Good sleep schedule";
+    }
+
+    private static void notifyHabit(Context context, String habit, int lostDays) {
+        if (!hasNotifications(context)) return;
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+
+        boolean spanish = !"en".equals(prefs(context).getString("language", "es"));
+        String title = habitTitle(habit, spanish);
+        String prompt = spanish ? "¿Quieres retomarlo?" : "Ready to get back into it?";
+        String message;
+        if (lostDays > 0) {
+            String days = lostDays + (lostDays == 1 ? (spanish ? " día" : " day") : (spanish ? " días" : " days"));
+            message = spanish ? "Has perdido una racha de " + days + ". " + prompt
+                : "You lost a " + days + " streak. " + prompt;
         } else {
-            title = es ? "Dar una vuelta" : "Go outside";
+            message = spanish ? "Hace tiempo que no retomas este hábito. " + prompt
+                : "It's been a while since you picked up this habit again. " + prompt;
         }
-        NotificationManager manager = (NotificationManager) context.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, es ? "Rachas de hábitos" : "Habit streaks", NotificationManager.IMPORTANCE_DEFAULT));
-        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder contentTitle = new Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.focus_icon_mark).setContentTitle(title);
-        if (es) {
-            sb = new StringBuilder();
-            str = "Has perdido tu racha de ";
-        } else {
-            sb = new StringBuilder();
-            str = "You lost your streak of ";
+        NotificationManager manager = notificationManager(context);
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+            spanish ? "Rachas de hábitos" : "Habit streaks", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent intent = new Intent(context, MainActivity.class).setAction(MainActivity.OPEN_HABITS)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent open = PendingIntent.getActivity(context, 0, intent,
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        manager.notify(habit, lostDays > 0 ? 1 : 2, new Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.focus_icon_mark)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(new Notification.BigTextStyle().bigText(message))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build());
+    }
+
+    private static void recordLoss(Context context, String habit, int lostDays, long now) {
+        if (lostDays <= 0) return;
+        prefs(context).edit().putLong(reminderKey(habit), now + REMINDER_INTERVAL).apply();
+        notifyHabit(context, habit, lostDays);
+        scheduleReminders(context);
+    }
+
+    private static void scheduleReminders(Context context) {
+        SharedPreferences p = prefs(context);
+        long due = Long.MAX_VALUE;
+        for (String habit : HABITS) due = Math.min(due, p.getLong(reminderKey(habit), Long.MAX_VALUE));
+        PendingIntent alarm = PendingIntent.getBroadcast(context, 0,
+            new Intent(context, HabitReminderReceiver.class), PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager manager = context.getSystemService(AlarmManager.class);
+        if (due == Long.MAX_VALUE) manager.cancel(alarm);
+        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, alarm);
+    }
+
+    static synchronized void onReminderDue(Context context) {
+        long now = System.currentTimeMillis();
+        remindersRestored = true;
+        refresh(context, now);
+        SharedPreferences p = prefs(context);
+        LocalDate today = LocalDate.now();
+        SharedPreferences.Editor updated = p.edit();
+        for (String habit : HABITS) {
+            String key = reminderKey(habit);
+            if (p.getLong(key, Long.MAX_VALUE) > now) continue;
+            boolean stillPending;
+            switch (habit) {
+                case "focus":
+                    stillPending = !FocusState.enabled(FocusState.config(context), now);
+                    break;
+                case "night":
+                    Set<String> vacations = p.getStringSet("vacations", Collections.emptySet());
+                    stillPending = hasUsageAccess(context) && !p.getBoolean("night_unknown", false)
+                        && p.getLong("night_next", 0) > today.toEpochDay()
+                        && !onVacation(today.toString(), vacations)
+                        && !onVacation(today.minusDays(1).toString(), vacations);
+                    break;
+                default:
+                    // Health Connect steps are only available while Focus is open.
+                    stillPending = p.getLong("walk_last_missed_day", 0) == today.minusDays(1).toEpochDay();
+                    break;
+            }
+            if (stillPending) notifyHabit(context, habit, 0);
+            updated.putLong(key, now + (stillPending ? REMINDER_INTERVAL : RECHECK_INTERVAL));
         }
-        manager.notify(key, 1, contentTitle.setContentText(sb.append(str).append(lost).append(".").toString()).setContentIntent(open).setAutoCancel(true).build());
+        updated.apply();
+        scheduleReminders(context);
     }
 
     static synchronized void updateFocus(Context context, JSONObject config, long now) {
@@ -112,14 +192,14 @@ final class HabitState {
         int units = (int) Math.max(0L, (end - start) / DAY);
         if (units > 0) {
             SharedPreferences.Editor edit = p.edit().putLong("focus_start", (((long) units) * DAY) + start);
-            complete(p, edit, "focus", units);
+            complete(context, p, edit, "focus", units);
             edit.apply();
         }
         if (!enabled) {
             SharedPreferences.Editor edit2 = p.edit().remove("focus_start");
             int lost = miss(p, edit2, "focus");
             edit2.apply();
-            notifyLoss(context, "focus", lost);
+            recordLoss(context, "focus", lost, now);
         }
     }
 
@@ -218,10 +298,10 @@ final class HabitState {
             if (failed == null || (!failed && now < end)) return;
             SharedPreferences.Editor edit = prefs.edit().putLong("night_next", day + 1).remove("night_unknown");
             int lost = 0;
-            if (!failed) complete(prefs, edit, "night", 1);
+            if (!failed) complete(context, prefs, edit, "night", 1);
             else if (!optional) lost = miss(prefs, edit, "night");
             edit.apply();
-            notifyLoss(context, "night", lost);
+            recordLoss(context, "night", lost, now);
         }
     }
 
@@ -231,6 +311,10 @@ final class HabitState {
         ZoneId zone = ZoneId.systemDefault();
         LocalDate today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
         updateNight(context, p, now, today, zone);
+        if (!remindersRestored) {
+            remindersRestored = true;
+            scheduleReminders(context);
+        }
     }
 
     static synchronized long nextWalkDay(Context context, long today) {
@@ -253,9 +337,10 @@ final class HabitState {
         int lost = 0;
         if (p.getLong("walk_last", 0L) != day) {
             if (count >= STEP_GOAL) {
-                complete(p, edit, "walk", 1);
+                complete(context, p, edit, "walk", 1);
                 edit.putLong("walk_last", day);
             } else if (closed) {
+                edit.putLong("walk_last_missed_day", day);
                 lost = miss(p, edit, "walk");
             }
         }
@@ -263,7 +348,7 @@ final class HabitState {
             edit.putLong("walk_next", 1 + day);
         }
         edit.apply();
-        notifyLoss(context, "walk", lost);
+        recordLoss(context, "walk", lost, System.currentTimeMillis());
     }
 
     static synchronized void setVacation(Context context, String from, String to, boolean remove) {

@@ -9,6 +9,7 @@ import {
 import {
   DAILY_MAX_SCROLL_SECONDS,
   formatLocalHHMM,
+  getLocalDateKey,
   WINDOW_MAX_SECONDS,
 } from '../data/initialData';
 import { TRANSLATIONS } from '../i18n';
@@ -23,6 +24,11 @@ interface TodayViewProps {
   onOpenManage: () => void;
   onCancelPendingDeactivation: () => void;
   onOpenAppBlocker: (method: AppBlockMethod) => void;
+}
+
+function formatScrollDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 export function TodayView({
@@ -51,7 +57,8 @@ export function TodayView({
     0,
     WINDOW_MAX_SECONDS - dailyState.windowUsedSeconds
   );
-  const availableMinutesInWindow = Math.ceil(windowRemainingSeconds / 60);
+  const pauseEndsTomorrow = dailyState.pauseEndsAt !== null &&
+    getLocalDateKey(new Date(dailyState.pauseEndsAt)) !== dailyState.dateKey;
   const windowProgressPct = Math.min(
     100,
     Math.round((dailyState.windowUsedSeconds / WINDOW_MAX_SECONDS) * 100)
@@ -145,7 +152,7 @@ export function TodayView({
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-lg sm:text-xl font-medium tracking-tight text-black dark:text-white">
                     <span className="inline-flex items-center gap-2 whitespace-nowrap">
                       <DigitalClock
-                        value={String(usedMinutesToday)}
+                        value={formatScrollDuration(dailyState.usedSecondsToday)}
                         size="sm"
                         showGhost={false}
                       />
@@ -159,7 +166,7 @@ export function TodayView({
                     </span>
                     <span className="inline-flex items-center gap-2 whitespace-nowrap">
                       <DigitalClock
-                        value={String(availableMinutesInWindow)}
+                        value={formatScrollDuration(windowRemainingSeconds)}
                         size="sm"
                         showGhost={false}
                       />
@@ -187,7 +194,7 @@ export function TodayView({
                     />
                   </div>
                   <p className="text-xs text-black/55 dark:text-white/55">
-                    {t.pauseDetail}
+                    {pauseEndsTomorrow ? t.pauseDetailMidnight : t.pauseDetail}
                   </p>
                 </div>
               )}
