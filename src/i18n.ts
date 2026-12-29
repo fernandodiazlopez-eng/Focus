@@ -45,10 +45,14 @@ export const TRANSLATIONS: Record<
     };
     activateDialog: {
       title: string;
+      limitedScroll: string;
+      limitDetails: string;
       normalTitle: string;
       normalDesc: string;
       strictTitle: string;
       strictDesc: string;
+      noScrollTitle: string;
+      noScrollDesc: string;
       pinLabel: string;
       pinConfirmLabel: string;
       pinPlaceholder: string;
@@ -195,11 +199,15 @@ export const TRANSLATIONS: Record<
     },
     activateDialog: {
       title: 'Elige cómo quieres usar Focus',
+      limitedScroll: 'Hasta 30 minutos de scroll al día',
+      limitDetails: 'Los 30 minutos se reparten en dos bloques de 15 minutos, con una pausa de 2 horas entre ellos.',
       normalTitle: 'Normal · Espera de 15 min',
       normalDesc: 'Para desactivar Focus, tendrás que esperar 15 minutos.',
       strictTitle: 'Estricto · Con PIN',
       strictDesc:
         'Para desactivar Focus o volver a Normal, necesitarás introducir tu PIN.',
+      noScrollTitle: 'Sin scroll',
+      noScrollDesc: '0 minutos al día. Los feeds compatibles se bloquean desde el primer segundo.',
       pinLabel: 'Configurar PIN',
       pinConfirmLabel: 'Confirmar PIN',
       pinPlaceholder: 'Mínimo 4 dígitos',
@@ -363,11 +371,15 @@ export const TRANSLATIONS: Record<
     },
     activateDialog: {
       title: 'Choose how to use Focus',
+      limitedScroll: 'Up to 30 minutes of scroll per day',
+      limitDetails: 'The 30 minutes are split into two 15-minute windows with a 2-hour break between them.',
       normalTitle: 'Normal · 15 min wait',
       normalDesc: 'To turn off Focus, you will need to wait 15 minutes.',
       strictTitle: 'Strict · With PIN',
       strictDesc:
         'To turn off Focus or return to Normal, you will need to enter your PIN.',
+      noScrollTitle: 'No scroll',
+      noScrollDesc: '0 minutes per day. Supported feeds are blocked from the first second.',
       pinLabel: 'Set PIN',
       pinConfirmLabel: 'Confirm PIN',
       pinPlaceholder: 'At least 4 digits',

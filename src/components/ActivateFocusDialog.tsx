@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { FocusMode, Language } from '../types';
 import { TRANSLATIONS } from '../i18n';
-import { DigitalClock } from './DigitalClock';
 import { CornerReticles } from './HardwarePrimitives';
 
 interface ActivateFocusDialogProps {
@@ -92,11 +91,6 @@ export function ActivateFocusDialog({
             </button>
           </div>
 
-          <p className="text-xs leading-relaxed opacity-75">
-            {es
-              ? 'Focus cuenta automáticamente el tiempo de feed. Con límite tienes dos bloques de 15 min, separados por una pausa de 2 h. La espera de 15 min de Normal solo sirve para desactivar Focus.'
-              : 'Focus counts feed time automatically. The daily limit gives you two 15-minute windows with a 2-hour break. Normal’s 15-minute wait applies only when turning Focus off.'}
-          </p>
           <div className="space-y-2.5" role="radiogroup" aria-label={t.title}>
             <button
               type="button"
@@ -113,12 +107,7 @@ export function ActivateFocusDialog({
               }`}
             >
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold">{t.normalTitle}</span>
-                  <span className="inline-flex items-center text-black/55 dark:text-white/55">
-                    <DigitalClock value="15" size="xs" showGhost={false} />
-                  </span>
-                </div>
+                <span className="text-sm font-semibold">{t.normalTitle}</span>
                 <span
                   className={`h-5 w-5 rounded-full border flex items-center justify-center shrink-0 ${
                     selectedMode === 'normal'
@@ -129,6 +118,7 @@ export function ActivateFocusDialog({
                   {selectedMode === 'normal' && <Check className="h-3 w-3" />}
                 </span>
               </div>
+              <p className="mt-1 text-sm font-medium">{t.limitedScroll}</p>
               <p className="mt-1 text-xs text-black/65 dark:text-white/65 leading-relaxed">
                 {t.normalDesc}
               </p>
@@ -160,6 +150,7 @@ export function ActivateFocusDialog({
                   {selectedMode === 'strict' && <Check className="h-3 w-3" />}
                 </span>
               </div>
+              <p className="mt-1 text-sm font-medium">{t.limitedScroll}</p>
               <p className="mt-1 text-xs text-black/65 dark:text-white/65 leading-relaxed">
                 {t.strictDesc}
               </p>
@@ -167,12 +158,11 @@ export function ActivateFocusDialog({
             <button type="button" role="radio" aria-checked={noScroll}
               onClick={() => { setSelectedMode('no_scroll_normal'); setPinError(null); }}
               className={"w-full border p-4 text-left " + (noScroll ? 'border-current' : 'border-black/12 dark:border-white/12')}>
-              <div className="text-sm font-semibold">{es ? 'Sin scroll' : 'No scroll'}</div>
-              <p className="mt-1 text-xs opacity-75">
-                {es ? 'Bloquea los feeds compatibles desde el primer segundo.' : 'Blocks supported feeds immediately.'}
-              </p>
+              <div className="text-sm font-semibold">{t.noScrollTitle}</div>
+              <p className="mt-1 text-sm font-medium">{t.noScrollDesc}</p>
             </button>
           </div>
+          <p className="text-xs leading-relaxed opacity-75">{t.limitDetails}</p>
 
           {noScroll && (
             <label className="block space-y-1 text-xs">
