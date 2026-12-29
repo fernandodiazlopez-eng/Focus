@@ -40,15 +40,12 @@ public final class FocusService extends AccessibilityService {
     private long lastIntervention;
     private long lastYouTubeRedirect = -3000;
     private long lastHomeScrollCorrection;
-    private long followingMenuOpenedAt = -1;
-    private long lastHomeRedirect = -5000;
-    private boolean instagramHomeVisible;
     private final Runnable recheckInstagram = this::check;
+    private final Runnable recheckInstagramOnEntry = this::check;
     private long lastInstagramThread = -1;
     private long sharedReelOpenedAt = -1;
     private boolean instagramThreadVisible;
-    private long lastInstagramExplore = -1;
-    private boolean exploreReelOpen;
+    private long explorePreviewRequestedAt = -1;
     private TextView exploreShield;
     private final Rect exploreShieldBounds = new Rect();
     private boolean sharedReelAdvanced;
@@ -67,26 +64,36 @@ public final class FocusService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         int type = event.getEventType();
-        if ((type == AccessibilityEvent.TYPE_VIEW_CLICKED || type == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) &&
+        if (type == AccessibilityEvent.TYPE_VIEW_CLICKED &&
             INSTAGRAM.equals(String.valueOf(event.getPackageName())) && FocusState.hasAccessibilityConsent(this)) {
             AccessibilityNodeInfo source = event.getSource();
             if (isInstagramDirectNode(source) || (instagramThreadVisible && source == null)) {
                 lastInstagramThread = SystemClock.elapsedRealtime();
-                lastInstagramExplore = -1;
-                exploreReelOpen = false;
-            } else if (type == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED && isInstagramExploreVideo(source) &&
-                FocusState.enabled(FocusState.config(this), System.currentTimeMillis())) {
-                lastInstagramExplore = SystemClock.elapsedRealtime();
-                performGlobalAction(GLOBAL_ACTION_BACK);
             }
+            check();
+        } else if (type == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED &&
+            INSTAGRAM.equals(String.valueOf(event.getPackageName()))) {
+            AccessibilityNodeInfo source = event.getSource();
+            for (int depth = 0; source != null && depth < 8; depth++, source = source.getParent()) {
+                String id = String.valueOf(source.getViewIdResourceName());
+                if (id.startsWith(INSTAGRAM + ":id/explore_") ||
+                    id.equals(INSTAGRAM + ":id/grid_card_layout_container")) {
+                    explorePreviewRequestedAt = SystemClock.elapsedRealtime();
+                    break;
+                }
+            }
+            check();
         } else if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            if (INSTAGRAM.contentEquals(String.valueOf(event.getPackageName())) && sharedReelOpenedAt >= 0 &&
-                hasAdvancedSharedReel(event)) {
-                sharedReelAdvanced = true;
-                check();
-            } else if (INSTAGRAM.equals(String.valueOf(event.getPackageName()))) {
-                undoBlockedInstagramScroll(event);
+            if (INSTAGRAM.equals(String.valueOf(event.getPackageName()))) {
+                if (sharedReelOpenedAt >= 0 && hasAdvancedSharedReel(event)) sharedReelAdvanced = true;
+                check(event);
             }
+        } else if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            INSTAGRAM.equals(String.valueOf(event.getPackageName()))) {
+            lastHomeScrollCorrection = 0;
+            check();
+            handler.removeCallbacks(recheckInstagramOnEntry);
+            handler.postDelayed(recheckInstagramOnEntry, 150);
         } else if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             if (INSTAGRAM.equals(String.valueOf(event.getPackageName()))) {
                 handler.removeCallbacks(recheckInstagram);
@@ -104,11 +111,16 @@ public final class FocusService extends AccessibilityService {
     @Override public void onDestroy() {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(recheckInstagram);
+        handler.removeCallbacks(recheckInstagramOnEntry);
         hideExploreShield();
         super.onDestroy();
     }
 
     private void check() {
+        check(null);
+    }
+
+    private void check(AccessibilityEvent scrollEvent) {
         long elapsed = SystemClock.elapsedRealtime();
         long duration = elapsed - lastCheck;
         lastCheck = elapsed;
@@ -128,78 +140,97 @@ public final class FocusService extends AccessibilityService {
             return;
         }
         String app = root.getPackageName().toString();
-        if (!INSTAGRAM.equals(app)) {
-            instagramHomeVisible = false;
-            followingMenuOpenedAt = -1;
-        }
         JSONObject config = FocusState.config(this);
         long now = System.currentTimeMillis();
-        updateExploreShield(root, app, FocusState.enabled(config, now));
 
         if (blocksApp(config.optJSONObject("appBlock"), app, now)) {
-            intervene(elapsed, true, root, app, false);
+            hideExploreShield();
+            intervene(elapsed, true, root, app);
             return;
         }
 
         if (!FocusState.enabled(config, now)) {
+            hideExploreShield();
             resetSharedReel();
-            instagramHomeVisible = false;
-            followingMenuOpenedAt = -1;
             return;
         }
-        boolean instagramReel = INSTAGRAM.equals(app) && visibleId(root, app,
-            "reel_viewer_root", "clips_viewer_view_pager", "clips_viewer_container");
-        if (INSTAGRAM.equals(app) && blockInstagramExploreReel(root, instagramReel, elapsed)) return;
-        if (allowSharedReel(root, app, instagramReel, elapsed)) return;
-        if (instagramReel && sharedReelAdvanced) {
-            intervene(elapsed, false, root, app, true);
+        if (INSTAGRAM.equals(app)) {
+            checkInstagram(root, config, elapsed, now, feedDuration(app, previousFeed, duration), scrollEvent);
             return;
         }
-        if (INSTAGRAM.equals(app) && !instagramReel && !instagramThreadVisible) {
-            if (followingMenuOpenedAt >= 0 && elapsed - followingMenuOpenedAt < 1800 &&
-                clickNamedTab(root, "Following", "Siguiendo")) {
-                followingMenuOpenedAt = -1;
-                return;
-            }
-            boolean home = isInstagramHome(root);
-            if (!home) {
-                instagramHomeVisible = false;
-            } else {
-                if (!instagramHomeVisible) lastHomeRedirect = elapsed - 5000;
-                instagramHomeVisible = true;
-                if (elapsed - lastHomeRedirect >= 5000 && openInstagramFeedPicker(root)) {
-                    lastHomeRedirect = elapsed;
-                    followingMenuOpenedAt = elapsed;
-                    handler.postDelayed(recheckInstagram, 150);
-                }
-                return;
-            }
-        }
-        String network = detectedFeed(root, app, instagramReel);
+        hideExploreShield();
+        resetSharedReel();
+        explorePreviewRequestedAt = -1;
+        lastHomeScrollCorrection = 0;
+        String network = detectedFeed(root, app);
         if (network == null) return;
-        String mode = config.optString("mode");
-        if ("no_scroll".equals(mode) || "no_scroll_normal".equals(mode)) {
-            intervene(elapsed, false, root, app, instagramReel);
-            return;
-        }
-        lastFeed = app;
-        // A delayed sample after sleep or a stalled process does not prove continuous use.
-        if (FocusState.consume(this, network, app.equals(previousFeed) && duration <= 1500 ? duration : 0, now)) {
-            lastFeed = "";
-            intervene(elapsed, false, root, app, instagramReel);
+        if (noScroll(config) || FocusState.consume(this, network, feedDuration(app, previousFeed, duration), now)) {
+            intervene(elapsed, false, root, app);
+        } else {
+            lastFeed = app;
         }
     }
 
-    private void intervene(long elapsed, boolean fullBlock, AccessibilityNodeInfo root, String app, boolean instagramReel) {
+    private static long feedDuration(String app, String previousFeed, long duration) {
+        // A delayed sample after sleep or a stalled process does not prove continuous use.
+        return app.equals(previousFeed) && duration <= 1500 ? duration : 0;
+    }
 
+    private static boolean noScroll(JSONObject config) {
+        String mode = config.optString("mode");
+        return "no_scroll".equals(mode) || "no_scroll_normal".equals(mode);
+    }
+
+    private void checkInstagram(AccessibilityNodeInfo root, JSONObject config, long elapsed, long now,
+                                long duration, AccessibilityEvent scrollEvent) {
+        boolean reel = visibleId(root, INSTAGRAM, "clips_viewer_view_pager", "clips_viewer_container",
+            "clips_viewer_fragment");
+        if (!reel && visibleId(root, INSTAGRAM, "story_viewer", "story_viewer_root", "story_viewer_container",
+            "reel_viewer", "reel_viewer_root", "reel_viewer_container", "reel_viewer_layout")) {
+            hideExploreShield();
+            resetSharedReel();
+            lastHomeScrollCorrection = 0;
+            return;
+        }
+        boolean sameWindow = scrollEvent != null && scrollEvent.getWindowId() == root.getWindowId();
+        AccessibilityNodeInfo source = sameWindow ? scrollEvent.getSource() : null;
+        AccessibilityNodeInfo home = reel ? null : instagramHomeFeed(root, source);
+        boolean sharedReel = allowSharedReel(root, reel, elapsed);
+        if (home == null) lastHomeScrollCorrection = 0;
+        Rect explore = reel || home != null || instagramThreadVisible ? null : instagramExploreBounds(root);
+        boolean explorePreview = home == null && !instagramThreadVisible &&
+            isInstagramExplorePreview(root, explore, reel, elapsed);
+        if (home == null && explore == null && !reel && !explorePreview) {
+            hideExploreShield();
+            return;
+        }
+
+        boolean blocked = noScroll(config) || FocusState.consume(this, "Instagram", duration, now);
+        updateExploreShield(blocked ? explore : null);
+        if (!blocked) {
+            lastFeed = INSTAGRAM;
+        } else if (explorePreview) {
+            if (elapsed - lastIntervention >= 700 && performGlobalAction(GLOBAL_ACTION_BACK)) {
+                lastIntervention = elapsed;
+                explorePreviewRequestedAt = -1;
+            }
+        } else if (home != null) {
+            if (sameWindow && (source == null || isScrollWithinHome(source, home)) &&
+                isAdvancingHomeScroll(scrollEvent, home, elapsed)) {
+                pinInstagramHome(home, elapsed);
+            }
+        } else if (reel && !sharedReel) {
+            intervene(elapsed, false, root, INSTAGRAM);
+        }
+    }
+
+    private void intervene(long elapsed, boolean fullBlock, AccessibilityNodeInfo root, String app) {
         if (elapsed - lastIntervention < 700) return;
         lastIntervention = elapsed;
         if (fullBlock) {
             performGlobalAction(GLOBAL_ACTION_HOME);
         } else if (YOUTUBE.equals(app)) {
             if (!leaveYouTubeFeed(root, elapsed)) return;
-        } else if (INSTAGRAM.equals(app) && !instagramReel) {
-            return;
         } else if ((TIKTOK.equals(app) || TIKTOK_ALT.equals(app)) &&
             clickNamedTab(root, "Profile", "Perfil", "Inbox", "Bandeja de entrada")) {
             // Stay inside TikTok so the user can switch to search or messages.
@@ -227,10 +258,8 @@ public final class FocusService extends AccessibilityService {
         }
     }
 
-    private String detectedFeed(AccessibilityNodeInfo root, String app, boolean instagramReel) {
+    private String detectedFeed(AccessibilityNodeInfo root, String app) {
         switch (app) {
-            case INSTAGRAM:
-                return instagramReel ? "Instagram" : null;
             case TIKTOK:
             case TIKTOK_ALT:
                 return isTikTokFeed(root) ? "TikTok" : null;
@@ -246,17 +275,25 @@ public final class FocusService extends AccessibilityService {
         }
     }
 
-    private void updateExploreShield(AccessibilityNodeInfo root, String app, boolean enabled) {
-        if (!enabled || !INSTAGRAM.equals(app)) {
-            hideExploreShield();
-            return;
-        }
-        Rect grid = visibleExploreLandingBounds(root);
-        if (grid == null && !instagramSearchIsEditing(root) &&
-            !visibleId(root, app, "search_results_list", "search_results_grid", "search_results_container",
-                "reel_viewer_root", "clips_viewer_view_pager")) {
-            grid = exploreGridBounds(root);
-        }
+    private Rect instagramExploreBounds(AccessibilityNodeInfo root) {
+        if (instagramSearchIsEditing(root) || visibleId(root, INSTAGRAM, "search_results_list")) return null;
+
+        Rect landing = visibleExploreLandingBounds(root);
+        if (landing != null) return landing;
+        if (visibleId(root, INSTAGRAM, "search_results_grid", "search_results_container")) return null;
+        return exploreGridBounds(root);
+    }
+
+    private boolean isInstagramExplorePreview(AccessibilityNodeInfo root, Rect explore, boolean reel, long elapsed) {
+        boolean recentPress = explorePreviewRequestedAt >= 0 && elapsed - explorePreviewRequestedAt <= 1500;
+        if (explore == null && exploreShield == null && !recentPress) return false;
+        return (reel && recentPress) || visibleId(root, INSTAGRAM, "explore_video_preview",
+            "explore_reel_preview", "clips_preview_video", "video_preview_player") ||
+            (visibleId(root, INSTAGRAM, "peek_view", "media_preview_container", "explore_media_preview") &&
+                visibleId(root, INSTAGRAM, "video_player", "video_view", "clips_video_container"));
+    }
+
+    private void updateExploreShield(Rect grid) {
         if (grid == null || grid.isEmpty()) {
             hideExploreShield();
             return;
@@ -295,7 +332,7 @@ public final class FocusService extends AccessibilityService {
     private boolean instagramSearchIsEditing(AccessibilityNodeInfo root) {
         for (String id : new String[]{"search_edit_text", "action_bar_search_edit_text"}) {
             for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/" + id)) {
-                if (node.isVisibleToUser() && node.isEditable()) return true;
+                if (node.isVisibleToUser() && node.isEditable() && node.isFocused()) return true;
             }
         }
         return false;
@@ -303,7 +340,7 @@ public final class FocusService extends AccessibilityService {
 
     private Rect visibleInstagramBounds(AccessibilityNodeInfo root, String id, boolean selected) {
         for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/" + id)) {
-            if (!node.isVisibleToUser() || (selected && !node.isSelected())) continue;
+            if (!node.isVisibleToUser() || (selected && !isInstagramTabSelected(node))) continue;
             Rect bounds = new Rect();
             node.getBoundsInScreen(bounds);
             if (!bounds.isEmpty()) return bounds;
@@ -312,15 +349,13 @@ public final class FocusService extends AccessibilityService {
     }
 
     private Rect visibleExploreLandingBounds(AccessibilityNodeInfo root) {
-        Rect searchTab = visibleInstagramBounds(root, "search_tab", true);
+        Rect searchTab = visibleInstagramBounds(root, "search_tab", false);
         Rect searchBar = visibleInstagramBounds(root, "explore_action_bar", false);
-        if (searchTab != null && searchBar != null &&
-            visibleId(root, INSTAGRAM, "grid_card_layout_container")) {
-            Rect viewport = new Rect();
-            root.getBoundsInScreen(viewport);
-            return new Rect(viewport.left, searchBar.bottom, viewport.right, searchTab.top);
-        }
-        return null;
+        if (searchTab == null || searchBar == null || searchBar.bottom >= searchTab.top) return null;
+
+        Rect viewport = new Rect();
+        root.getBoundsInScreen(viewport);
+        return new Rect(viewport.left, searchBar.bottom, viewport.right, searchTab.top);
     }
 
     private Rect exploreGridBounds(AccessibilityNodeInfo root) {
@@ -333,7 +368,8 @@ public final class FocusService extends AccessibilityService {
                 if (!bounds.isEmpty()) return bounds;
             }
         }
-        if (!hasSelectedLabel(root, "Search", "Buscar", "Explore", "Explorar")) return null;
+        if (visibleInstagramBounds(root, "search_tab", true) == null &&
+            !hasSelectedLabel(root, "Search", "Buscar", "Explore", "Explorar", "Buscar y explorar")) return null;
         Rect viewport = new Rect();
         root.getBoundsInScreen(viewport);
         Rect candidate = new Rect();
@@ -363,69 +399,21 @@ public final class FocusService extends AccessibilityService {
         exploreShieldBounds.setEmpty();
     }
 
-    private boolean blockInstagramExploreReel(AccessibilityNodeInfo root, boolean reel, long elapsed) {
-        boolean explore = visibleId(root, INSTAGRAM, "explore_grid", "explore_grid_recycler_view",
-            "explore_recycler_view", "explore_fragment", "search_results_grid") ||
-            hasSelectedLabel(root, "Search", "Buscar", "Explore", "Explorar");
-        if (!reel && !explore && (isInstagramHome(root) ||
-            hasInstagramDirectScreen(root, 0, new int[]{0}))) {
-            lastInstagramExplore = -1;
-            exploreReelOpen = false;
-            return false;
-        }
-        if (!reel && explore) {
-            lastInstagramExplore = elapsed;
-            exploreReelOpen = false;
-        }
-
-        boolean preview = visibleId(root, INSTAGRAM, "explore_video_preview", "explore_reel_preview",
-            "clips_preview_video", "video_preview_player") ||
-            (visibleId(root, INSTAGRAM, "peek_view", "media_preview_container", "explore_media_preview") &&
-                visibleId(root, INSTAGRAM, "video_player", "video_view", "clips_video_container"));
-        boolean recentExplore = lastInstagramExplore >= 0 && elapsed - lastInstagramExplore <= 6000;
-        if (reel && (explore || recentExplore)) exploreReelOpen = true;
-        if (!(reel && exploreReelOpen) && !(preview && (explore || recentExplore))) return false;
-
-        if (elapsed - lastIntervention >= 700) {
-            lastIntervention = elapsed;
-            performGlobalAction(GLOBAL_ACTION_BACK);
-        }
-        return true;
-    }
-
-    private boolean isInstagramExploreVideo(AccessibilityNodeInfo node) {
-        boolean exploreTile = false;
-        boolean video = false;
-        for (int depth = 0; node != null && depth < 8; depth++, node = node.getParent()) {
-            String id = String.valueOf(node.getViewIdResourceName()).toLowerCase(java.util.Locale.ROOT);
-            String label = String.valueOf(node.getContentDescription()).toLowerCase(java.util.Locale.ROOT);
-            exploreTile |= id.contains(":id/explore_") || id.contains(":id/search_results_grid");
-            video |= id.contains("video") || id.contains("clips") || id.contains("reel") ||
-                label.startsWith("reel") || label.startsWith("video") || label.startsWith("vídeo");
-        }
-        return exploreTile && video;
-    }
-
-    private boolean allowSharedReel(AccessibilityNodeInfo root, String app, boolean reel, long elapsed) {
-        if (!INSTAGRAM.equals(app)) {
-            resetSharedReel();
-            return false;
-        }
+    private boolean allowSharedReel(AccessibilityNodeInfo root, boolean reel, long elapsed) {
         if (!reel) {
             sharedReelOpenedAt = -1;
             sharedReelAdvanced = false;
             instagramThreadVisible = hasInstagramDirectScreen(root, 0, new int[]{0});
             if (instagramThreadVisible) {
                 lastInstagramThread = elapsed;
-            } else if (isInstagramHome(root)) {
+            } else {
                 lastInstagramThread = -1;
             }
             return false;
         }
         instagramThreadVisible = false;
         boolean fromMessages = lastInstagramThread >= 0 && elapsed - lastInstagramThread <= 5000;
-        boolean dedicatedReelsTab = hasSelectedLabel(root, "Reels", "Carretes");
-        if (sharedReelOpenedAt < 0 && (fromMessages || !dedicatedReelsTab)) {
+        if (sharedReelOpenedAt < 0 && fromMessages) {
             sharedReelOpenedAt = elapsed;
             lastInstagramThread = -1;
         }
@@ -433,27 +421,86 @@ public final class FocusService extends AccessibilityService {
     }
 
     private void resetSharedReel() {
-        lastInstagramExplore = -1;
-        exploreReelOpen = false;
         instagramThreadVisible = false;
         lastInstagramThread = -1;
         sharedReelOpenedAt = -1;
         sharedReelAdvanced = false;
     }
 
-    private boolean isInstagramHome(AccessibilityNodeInfo root) {
+    private AccessibilityNodeInfo instagramHomeFeed(AccessibilityNodeInfo root, AccessibilityNodeInfo source) {
         if (visibleId(root, INSTAGRAM, "following_feed_recycler_view", "chronological_feed_recycler_view",
-            "reel_viewer", "story_viewer", "reel_viewer_container")) return false;
-        for (AccessibilityNodeInfo tab : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/feed_tab")) {
-            if (!tab.isVisibleToUser()) continue;
-            if (tab.isSelected()) return true;
-            for (int index = 0; index < tab.getChildCount(); index++) {
-                AccessibilityNodeInfo child = tab.getChild(index);
-                if (child != null && child.isVisibleToUser() && child.isSelected()) return true;
+            "comments_recycler_view")) return null;
+
+        Rect tab = visibleInstagramBounds(root, "feed_tab", false);
+        Rect container = visibleInstagramBounds(root, "sticky_header_list", false);
+        boolean mainToolbar = visibleId(root, INSTAGRAM, "main_feed_action_bar");
+        // On reopen the tab icon can be unselected while the restored Home pager already scrolls.
+        boolean mainPager = tab != null && container != null &&
+            visibleId(root, INSTAGRAM, "swipeable_tab_view_pager", "swipeable_nav_view_pager_inner_recycler_view");
+        if (!mainToolbar && !mainPager && visibleInstagramBounds(root, "feed_tab", true) == null &&
+            !hasSelectedLabel(root, "Home", "Inicio")) return null;
+        for (String id : new String[]{"search_tab", "profile_tab", "clips_tab", "direct_tab"}) {
+            if (visibleInstagramBounds(root, id, true) != null) return null;
+        }
+
+        for (String id : new String[]{"feed_list", "feed_recycler_view", "home_feed_recycler_view"}) {
+            for (AccessibilityNodeInfo list : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/" + id)) {
+                if (list.isVisibleToUser()) return list;
             }
         }
-        return visibleId(root, INSTAGRAM, "feed_list", "feed_recycler_view", "home_feed_recycler_view") ||
-            hasSelectedLabel(root, "Home", "Inicio");
+
+        for (AccessibilityNodeInfo list : root.findAccessibilityNodeInfosByViewId("android:id/list")) {
+            if (list.isVisibleToUser() && fillsInstagramFeed(list, container, tab, root)) return list;
+        }
+        // Some builds expose the recycler only as the source of the scroll event.
+        if (source != null && source.isVisibleToUser() && source.isScrollable() &&
+            fillsInstagramFeed(source, container, tab, root)) return source;
+        return null;
+    }
+
+    private boolean fillsInstagramFeed(AccessibilityNodeInfo list, Rect container, Rect tab,
+                                       AccessibilityNodeInfo root) {
+        Rect bounds = new Rect();
+        list.getBoundsInScreen(bounds);
+        if (container != null) {
+            Rect overlap = new Rect(bounds);
+            return overlap.intersect(container) && overlap.width() >= container.width() * 0.9 &&
+                overlap.height() >= container.height() * 0.8;
+        }
+        if (tab == null) return false;
+        Rect viewport = new Rect();
+        root.getBoundsInScreen(viewport);
+        return bounds.width() >= viewport.width() * 0.9 && bounds.height() >= viewport.height() * 0.6 &&
+            Math.abs(tab.top - bounds.bottom) <= tab.height();
+    }
+
+    private boolean isScrollWithinHome(AccessibilityNodeInfo source, AccessibilityNodeInfo feed) {
+        for (int depth = 0; source != null && depth < 8; depth++, source = source.getParent()) {
+            if (feed.equals(source)) return true;
+        }
+        return false;
+    }
+
+    private boolean isAdvancingHomeScroll(AccessibilityEvent event, AccessibilityNodeInfo feed, long elapsed) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            int verticalDelta = event.getScrollDeltaY();
+            if (verticalDelta > 0) return true;
+            if (verticalDelta < -1 || event.getScrollDeltaX() > 0 || event.getScrollDeltaX() < -1) return false;
+        }
+        // Some lists omit scroll deltas. Only use their position after the correction has settled.
+        return elapsed - lastHomeScrollCorrection >= 600 &&
+            (event.getFromIndex() > 0 || event.getScrollY() > 0) &&
+            (feed.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD) ||
+                feed.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP));
+    }
+
+    private boolean isInstagramTabSelected(AccessibilityNodeInfo tab) {
+        if (tab.isSelected()) return true;
+        for (int index = 0; index < tab.getChildCount(); index++) {
+            AccessibilityNodeInfo child = tab.getChild(index);
+            if (child != null && child.isVisibleToUser() && child.isSelected()) return true;
+        }
+        return false;
     }
 
     private boolean hasInstagramDirectScreen(AccessibilityNodeInfo node, int depth, int[] visited) {
@@ -493,7 +540,7 @@ public final class FocusService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         return android.os.Build.VERSION.SDK_INT >= 28 && event.getScrollDeltaY() > 0 && root != null &&
             INSTAGRAM.equals(String.valueOf(root.getPackageName())) &&
-            visibleId(root, INSTAGRAM, "clips_viewer_view_pager", "clips_viewer_container", "reel_viewer_root") &&
+            visibleId(root, INSTAGRAM, "clips_viewer_view_pager", "clips_viewer_container", "clips_viewer_fragment") &&
             hasLabel(root, false, "Send to a friend", "Enviar a un amigo");
     }
 
@@ -505,75 +552,17 @@ public final class FocusService extends AccessibilityService {
             role.endsWith("ViewPager") || role.endsWith("ViewPager2");
     }
 
-    private void undoBlockedInstagramScroll(AccessibilityEvent event) {
-        if (!FocusState.hasAccessibilityConsent(this) ||
-            !getSystemService(PowerManager.class).isInteractive() ||
-            getSystemService(KeyguardManager.class).isKeyguardLocked() ||
-            !FocusState.enabled(FocusState.config(this), System.currentTimeMillis())) return;
-
-        long elapsed = SystemClock.elapsedRealtime();
-        if (elapsed - lastHomeScrollCorrection < 250 ||
-            (android.os.Build.VERSION.SDK_INT >= 28 &&
-                (event.getScrollDeltaY() < 0 || (event.getScrollDeltaY() == 0 && event.getScrollDeltaX() != 0)))) return;
-
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || !INSTAGRAM.equals(String.valueOf(root.getPackageName())) ||
-            !isInstagramHome(root) || instagramThreadVisible ||
-            visibleId(root, INSTAGRAM, "reel_viewer_root", "clips_viewer_view_pager", "clips_viewer_container",
-                "reel_viewer", "story_viewer", "reel_viewer_container", "following_feed_recycler_view",
-                "chronological_feed_recycler_view")) return;
-
-        AccessibilityNodeInfo source = event.getSource();
-        AccessibilityNodeInfo feed = null;
-        for (int depth = 0; source != null && depth < 12; depth++, source = source.getParent()) {
-            String id = String.valueOf(source.getViewIdResourceName());
-            if (id.equals(INSTAGRAM + ":id/feed_list") || id.equals(INSTAGRAM + ":id/feed_recycler_view") ||
-                id.equals(INSTAGRAM + ":id/home_feed_recycler_view") || "android:id/list".equals(id)) {
-                feed = source;
-                break;
-            }
-        }
-
-        // Some Instagram builds report an internal list ID. Use the event source only
-        // when the Home tab is selected and the event belongs to a vertical scroll.
-        if (feed == null && android.os.Build.VERSION.SDK_INT >= 28 && event.getScrollDeltaY() > 0) {
-            source = event.getSource();
-            if (source != null && source.isScrollable()) feed = source;
-        }
-        if (feed == null) return;
+    private void pinInstagramHome(AccessibilityNodeInfo feed, long elapsed) {
+        if (elapsed - lastHomeScrollCorrection < 250) return;
         lastHomeScrollCorrection = elapsed;
 
-        if (followingMenuOpenedAt >= 0 && elapsed - followingMenuOpenedAt < 1800) return;
-        if (elapsed - lastHomeRedirect >= 5000 && openInstagramFeedPicker(root)) {
-            lastHomeRedirect = elapsed;
-            followingMenuOpenedAt = elapsed;
-            handler.postDelayed(this::check, 150);
-            return;
-        }
         Bundle position = new Bundle();
         position.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, 0);
         position.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, 0);
-        if (!feed.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_TO_POSITION.getId(), position)) {
-            feed.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+        if (!feed.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_TO_POSITION.getId(), position) &&
+            !feed.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+            feed.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.getId());
         }
-    }
-
-    private boolean openInstagramFeedPicker(AccessibilityNodeInfo root) {
-        if (visibleId(root, INSTAGRAM, "main_feed_action_bar")) {
-            for (AccessibilityNodeInfo title : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/action_bar_title_view")) {
-                if (title.isVisibleToUser() && title.isClickable() &&
-                    title.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
-            }
-        }
-        for (String id : new String[]{"action_bar_instagram_logo", "action_bar_logo",
-            "feed_navigation_dropdown", "action_bar_feed_type_selector"}) {
-            for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/" + id)) {
-                AccessibilityNodeInfo parent = node.getParent();
-                if (node.isVisibleToUser() && ((node.isClickable() && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) ||
-                    (parent != null && parent.isClickable() && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)))) return true;
-            }
-        }
-        return clickNamedTab(root, "Instagram", "Feed options", "Opciones del feed");
     }
 
     private boolean clickNamedTab(AccessibilityNodeInfo root, String... labels) {

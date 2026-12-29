@@ -7,8 +7,8 @@ android {
         applicationId = "com.focus.antiscroll"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "0.1.33"
+        versionCode = 39
+        versionName = "0.1.38"
     }
     sourceSets["main"].assets.srcDir("../../dist")
 }
