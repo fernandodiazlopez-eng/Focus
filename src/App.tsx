@@ -24,7 +24,8 @@ import {
   saveTheme,
 } from './services/focusStorage';
 import { TopBar } from './components/TopBar';
-import { BottomDock } from './components/BottomDock';
+import { BottomDock, FOCUS_TABS } from './components/BottomDock';
+import { useTabSwipe } from './components/useTabSwipe';
 import { TodayView } from './components/TodayView';
 import { ActivateFocusDialog } from './components/ActivateFocusDialog';
 import { ManageFocusDialog } from './components/ManageFocusDialog';
@@ -38,6 +39,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
     new URLSearchParams(window.location.search).get('tab') === 'habits' ? 'habits' : 'today'
   );
+  const tabSwipe = useTabSwipe(FOCUS_TABS, activeTab, setActiveTab);
   const [config, setConfig] = useState<FocusConfig>(loadConfig);
   const [dailyState, setDailyState] = useState<DailyFocusState>(loadDailyState);
 
@@ -190,7 +192,8 @@ export default function App() {
           settingsAriaLabel={t.topBar.settingsLabel}
         />
 
-        <main className="mx-auto w-full min-w-0 max-w-3xl flex-1 px-4 pt-6 pb-24 sm:px-6">
+        <main className="mx-auto w-full min-w-0 max-w-3xl flex-1 px-4 pt-6 pb-24 sm:px-6"
+          style={{ touchAction: 'pan-y pinch-zoom' }} {...tabSwipe}>
           {!isNativeConnected && activeTab === 'today' && (
             <p className="mb-4 text-xs opacity-70">
               {language === 'es' ? 'El bloqueo de aplicaciones y la detección de scroll requieren la app de Android.' : 'App blocking and scroll detection require the Android app.'}
@@ -248,7 +251,7 @@ export default function App() {
         <BottomDock
           activeTab={activeTab}
           onChangeTab={setActiveTab}
-          todayLabel={t.tabs.today}
+          focusLabel={t.tabs.focus}
           habitsLabel={language === 'es' ? 'Hábitos' : 'Habits'}
         />
 

@@ -5,7 +5,7 @@ export const TRANSLATIONS: Record<
   {
     brand: string;
     tabs: {
-      today: string;
+      focus: string;
     };
     topBar: {
       settingsLabel: string;
@@ -141,7 +141,7 @@ export const TRANSLATIONS: Record<
   es: {
     brand: 'focus',
     tabs: {
-      today: 'Hoy',
+      focus: 'Focus',
     },
     topBar: {
       settingsLabel: 'Ajustes',
@@ -299,7 +299,7 @@ export const TRANSLATIONS: Record<
   en: {
     brand: 'focus',
     tabs: {
-      today: 'Today',
+      focus: 'Focus',
     },
     topBar: {
       settingsLabel: 'Settings',
