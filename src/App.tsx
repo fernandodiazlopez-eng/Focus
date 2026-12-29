@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import {
   ActiveTab,
   AppBlockMethod,
@@ -39,7 +39,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
     new URLSearchParams(window.location.search).get('tab') === 'habits' ? 'habits' : 'today'
   );
-  const tabSwipe = useTabSwipe(FOCUS_TABS, activeTab, setActiveTab);
+  const [tabSlideOffset, setTabSlideOffset] = useState(0);
+  const selectTab = (next: ActiveTab) => {
+    if (next === activeTab) return;
+    setTabSlideOffset(next === 'habits' ? 24 : -24);
+    setActiveTab(next);
+  };
+  const tabSwipe = useTabSwipe(FOCUS_TABS, activeTab, selectTab);
   const [config, setConfig] = useState<FocusConfig>(loadConfig);
   const [dailyState, setDailyState] = useState<DailyFocusState>(loadDailyState);
 
@@ -221,15 +227,13 @@ export default function App() {
               {language === 'es' ? 'Anti-scroll en pruebas · Instagram, TikTok y YouTube' : 'Anti-scroll in testing · Instagram, TikTok and YouTube'}
             </p>
           )}
-          <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={tabSlideOffset === 0 ? false : { x: tabSlideOffset, opacity: 0.85 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: 0.16, ease: [0.2, 0.75, 0.25, 1] }}
+          >
             {activeTab === 'today' ? (
-              <motion.div
-                key="today"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              >
                 <TodayView
                   language={language}
                   config={config}
@@ -239,18 +243,15 @@ export default function App() {
                   onCancelPendingDeactivation={handleCancelPendingDeactivation}
                   onOpenAppBlocker={(method) => void openProtectionSetup(() => setAppBlockDialogMethod(method))}
                 />
-              </motion.div>
             ) : (
-              <motion.div key="habits" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <HabitsView language={language} />
-              </motion.div>
+              <HabitsView language={language} />
             )}
-          </AnimatePresence>
+          </motion.div>
         </main>
 
         <BottomDock
           activeTab={activeTab}
-          onChangeTab={setActiveTab}
+          onChangeTab={selectTab}
           focusLabel={t.tabs.focus}
           habitsLabel={language === 'es' ? 'Hábitos' : 'Habits'}
         />
