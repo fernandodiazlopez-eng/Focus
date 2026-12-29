@@ -4,6 +4,8 @@ Focus limita el scroll infinito en Instagram, TikTok y YouTube y conserva el acc
 
 **Android · Anti-scroll en pruebas · Español e inglés**
 
+La versión 0.1.29 detecta Inicio al abrir o recuperar Instagram y abre el feed Siguiendo cuando el selector está disponible. Incluye la pantalla de Hábitos con rachas de Focus activo, Buen horario y Dar una vuelta. La versión web comparte la interfaz. El bloqueo y la lectura de actividad del dispositivo requieren Android.
+
 [Cómo funciona](#cómo-funciona) · [Compilar la APK](#compilar-la-apk-de-prueba) · [Reportar un fallo](https://github.com/fernandodiazlopez-eng/Focus/issues/new)
 
 **English.** Focus is an Android screen-time tool with automatic feed limits, a no-scroll mode, per-app blocking and on-device usage statistics. Feed detection is experimental and has been tested on a Pixel 8a. Testing on other Android devices is welcome.

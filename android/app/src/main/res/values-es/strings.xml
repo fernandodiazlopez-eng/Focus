@@ -1,4 +1,5 @@
 <resources>
+    <string name="step_permission_usage">Focus lee el total diario de pasos de Salud Conectada para registrar el hábito Dar una vuelta. Los datos se guardan en este dispositivo.</string>
     <string name="accessibility_disclosure_title">Cómo usa Focus la Accesibilidad</string>
     <string name="accessibility_disclosure_message">Focus usa la Accesibilidad de Android para identificar qué app tienes abierta y consultar los controles en pantalla de Instagram, TikTok y YouTube. Así detecta los feeds, mide el tiempo de uso y te saca de un feed o una app cuando lo bloquea una regla que has activado. Focus guarda en este móvil el tiempo de feed por app. No guarda ni envía el contenido de las pantallas ni tus mensajes. Puedes desactivar el servicio en los ajustes de Accesibilidad de Android.</string>
     <string name="accessibility_not_now">Ahora no</string>

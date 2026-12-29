@@ -33,6 +33,7 @@ import { ActivateFocusDialog } from './components/ActivateFocusDialog';
 import { ManageFocusDialog } from './components/ManageFocusDialog';
 import { AppBlockerDialog } from './components/AppBlockerDialog';
 import { SettingsSheet } from './components/SettingsSheet';
+import { HabitsView } from './components/HabitsView';
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(loadLanguage);
@@ -194,6 +195,11 @@ export default function App() {
         />
 
         <main className="mx-auto w-full min-w-0 max-w-3xl flex-1 px-4 pt-6 pb-24 sm:px-6">
+          {!isNativeConnected && activeTab === 'today' && (
+            <p className="mb-4 text-xs opacity-70">
+              {language === 'es' ? 'El bloqueo de aplicaciones y la detección de scroll requieren la app de Android.' : 'App blocking and scroll detection require the Android app.'}
+            </p>
+          )}
           {isNativeConnected && !permissionGranted && (
             <section aria-label={language === 'es' ? 'Protección pendiente' : 'Protection pending'}
               className="mb-4 space-y-2 border border-current/20 p-4 text-sm">
@@ -235,6 +241,10 @@ export default function App() {
                   onOpenAppBlocker={(method) => void openProtectionSetup(() => setAppBlockDialogMethod(method))}
                 />
               </motion.div>
+            ) : activeTab === 'habits' ? (
+              <motion.div key="habits" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <HabitsView language={language} />
+              </motion.div>
             ) : (
               <motion.div
                 key="stats"
@@ -258,6 +268,7 @@ export default function App() {
           onChangeTab={setActiveTab}
           todayLabel={t.tabs.today}
           statsLabel={t.tabs.stats}
+          habitsLabel={language === 'es' ? 'Hábitos' : 'Habits'}
         />
 
         <ActivateFocusDialog

@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
@@ -26,10 +27,17 @@ import java.util.Set;
 
 public final class MainActivity extends Activity {
     private static final String HOST = "focus.android.local";
+    private StepReader stepReader;
     private WebView web;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        stepReader = new StepReader(this);
+        if ("android.intent.action.VIEW_PERMISSION_USAGE".equals(getIntent().getAction())) {
+            new AlertDialog.Builder(this).setTitle("Focus")
+                .setMessage(R.string.step_permission_usage)
+                .setPositiveButton(android.R.string.ok, null).show();
+        }
         web = new WebView(this);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -107,11 +115,45 @@ public final class MainActivity extends Activity {
 
     final class Bridge {
         @JavascriptInterface public void syncConfig(String config) {
-            FocusState.saveConfig(MainActivity.this, config);
+            HabitState.syncFocus(MainActivity.this, config);
         }
 
         @JavascriptInterface public String getSnapshot() {
+            runOnUiThread(stepReader::refresh);
             return FocusState.snapshot(MainActivity.this).toString();
+        }
+
+        @JavascriptInterface public String getHabits(String language) {
+            JSONObject data = HabitState.snapshot(MainActivity.this, language);
+            runOnUiThread(stepReader::refresh);
+            stepReader.addStatus(data);
+            return data.toString();
+        }
+
+        @JavascriptInterface public void setHabitVacation(String from, String to, boolean remove) {
+            HabitState.setVacation(MainActivity.this, from, to, remove);
+        }
+
+        @JavascriptInterface public void requestHabitPermission(String permission) {
+            runOnUiThread(() -> {
+                switch (permission) {
+                    case "steps":
+                        if (Build.VERSION.SDK_INT >= 34) requestPermissions(new String[]{StepReader.PERMISSION}, 22);
+                        break;
+                    case "usage":
+                        startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                        break;
+                    case "notifications":
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 21);
+                        } else {
+                            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                        }
+                        break;
+                }
+            });
         }
 
         @JavascriptInterface public String getPermissionsStatus() {

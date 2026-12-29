@@ -26,6 +26,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.time.ZonedDateTime;
 import java.time.LocalTime;
+import java.util.regex.Pattern;
 
 public final class FocusService extends AccessibilityService {
     private static final String INSTAGRAM = "com.instagram.android";
@@ -40,6 +41,9 @@ public final class FocusService extends AccessibilityService {
     private long lastYouTubeRedirect = -3000;
     private long lastHomeScrollCorrection;
     private long followingMenuOpenedAt = -1;
+    private long lastHomeRedirect = -5000;
+    private boolean instagramHomeVisible;
+    private final Runnable recheckInstagram = this::check;
     private long lastInstagramThread = -1;
     private long sharedReelOpenedAt = -1;
     private boolean instagramThreadVisible;
@@ -50,6 +54,7 @@ public final class FocusService extends AccessibilityService {
     private boolean sharedReelAdvanced;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            HabitState.refresh(FocusService.this, System.currentTimeMillis());
             check();
             handler.postDelayed(this, 500);
         }
@@ -82,7 +87,12 @@ public final class FocusService extends AccessibilityService {
             } else if (INSTAGRAM.equals(String.valueOf(event.getPackageName()))) {
                 undoBlockedInstagramScroll(event);
             }
-        } else if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+        } else if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (INSTAGRAM.equals(String.valueOf(event.getPackageName()))) {
+                handler.removeCallbacks(recheckInstagram);
+                handler.postDelayed(recheckInstagram, 75);
+            }
+        } else {
             check();
         }
     }
@@ -93,6 +103,7 @@ public final class FocusService extends AccessibilityService {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(tick);
+        handler.removeCallbacks(recheckInstagram);
         hideExploreShield();
         super.onDestroy();
     }
@@ -117,6 +128,10 @@ public final class FocusService extends AccessibilityService {
             return;
         }
         String app = root.getPackageName().toString();
+        if (!INSTAGRAM.equals(app)) {
+            instagramHomeVisible = false;
+            followingMenuOpenedAt = -1;
+        }
         JSONObject config = FocusState.config(this);
         long now = System.currentTimeMillis();
         updateExploreShield(root, app, FocusState.enabled(config, now));
@@ -128,6 +143,8 @@ public final class FocusService extends AccessibilityService {
 
         if (!FocusState.enabled(config, now)) {
             resetSharedReel();
+            instagramHomeVisible = false;
+            followingMenuOpenedAt = -1;
             return;
         }
         boolean instagramReel = INSTAGRAM.equals(app) && visibleId(root, app,
@@ -144,7 +161,19 @@ public final class FocusService extends AccessibilityService {
                 followingMenuOpenedAt = -1;
                 return;
             }
-            if (isInstagramHome(root)) return;
+            boolean home = isInstagramHome(root);
+            if (!home) {
+                instagramHomeVisible = false;
+            } else {
+                if (!instagramHomeVisible) lastHomeRedirect = elapsed - 5000;
+                instagramHomeVisible = true;
+                if (elapsed - lastHomeRedirect >= 5000 && openInstagramFeedPicker(root)) {
+                    lastHomeRedirect = elapsed;
+                    followingMenuOpenedAt = elapsed;
+                    handler.postDelayed(recheckInstagram, 150);
+                }
+                return;
+            }
         }
         String network = detectedFeed(root, app, instagramReel);
         if (network == null) return;
@@ -412,6 +441,16 @@ public final class FocusService extends AccessibilityService {
     }
 
     private boolean isInstagramHome(AccessibilityNodeInfo root) {
+        if (visibleId(root, INSTAGRAM, "following_feed_recycler_view", "chronological_feed_recycler_view",
+            "reel_viewer", "story_viewer", "reel_viewer_container")) return false;
+        for (AccessibilityNodeInfo tab : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/feed_tab")) {
+            if (!tab.isVisibleToUser()) continue;
+            if (tab.isSelected()) return true;
+            for (int index = 0; index < tab.getChildCount(); index++) {
+                AccessibilityNodeInfo child = tab.getChild(index);
+                if (child != null && child.isVisibleToUser() && child.isSelected()) return true;
+            }
+        }
         return visibleId(root, INSTAGRAM, "feed_list", "feed_recycler_view", "home_feed_recycler_view") ||
             hasSelectedLabel(root, "Home", "Inicio");
     }
@@ -488,7 +527,7 @@ public final class FocusService extends AccessibilityService {
         for (int depth = 0; source != null && depth < 12; depth++, source = source.getParent()) {
             String id = String.valueOf(source.getViewIdResourceName());
             if (id.equals(INSTAGRAM + ":id/feed_list") || id.equals(INSTAGRAM + ":id/feed_recycler_view") ||
-                id.equals(INSTAGRAM + ":id/home_feed_recycler_view")) {
+                id.equals(INSTAGRAM + ":id/home_feed_recycler_view") || "android:id/list".equals(id)) {
                 feed = source;
                 break;
             }
@@ -496,15 +535,16 @@ public final class FocusService extends AccessibilityService {
 
         // Some Instagram builds report an internal list ID. Use the event source only
         // when the Home tab is selected and the event belongs to a vertical scroll.
-        if (feed == null && hasSelectedLabel(root, "Home", "Inicio") &&
-            android.os.Build.VERSION.SDK_INT >= 28 && event.getScrollDeltaY() > 0) {
+        if (feed == null && android.os.Build.VERSION.SDK_INT >= 28 && event.getScrollDeltaY() > 0) {
             source = event.getSource();
             if (source != null && source.isScrollable()) feed = source;
         }
         if (feed == null) return;
         lastHomeScrollCorrection = elapsed;
 
-        if (openInstagramFeedPicker(root)) {
+        if (followingMenuOpenedAt >= 0 && elapsed - followingMenuOpenedAt < 1800) return;
+        if (elapsed - lastHomeRedirect >= 5000 && openInstagramFeedPicker(root)) {
+            lastHomeRedirect = elapsed;
             followingMenuOpenedAt = elapsed;
             handler.postDelayed(this::check, 150);
             return;
@@ -518,6 +558,12 @@ public final class FocusService extends AccessibilityService {
     }
 
     private boolean openInstagramFeedPicker(AccessibilityNodeInfo root) {
+        if (visibleId(root, INSTAGRAM, "main_feed_action_bar")) {
+            for (AccessibilityNodeInfo title : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/action_bar_title_view")) {
+                if (title.isVisibleToUser() && title.isClickable() &&
+                    title.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+            }
+        }
         for (String id : new String[]{"action_bar_instagram_logo", "action_bar_logo",
             "feed_navigation_dropdown", "action_bar_feed_type_selector"}) {
             for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByViewId(INSTAGRAM + ":id/" + id)) {
@@ -551,13 +597,17 @@ public final class FocusService extends AccessibilityService {
 
         // Feed headers and action buttons may be exposed as content descriptions,
         // and the selected tab can include additional accessibility text.
-        return (screen.feedHeader && (screen.homeSelected || screen.videoAction || screen.verticalPager)) ||
+        return screen.feedSelected || (screen.feedHeader && (screen.homeSelected || screen.videoAction || screen.verticalPager)) ||
             (screen.homeSelected && screen.verticalPager && screen.videoAction);
     }
 
     private static final class TikTokScreen {
         private static final int MAX_NODES = 500;
+        private static final Pattern VIDEO_ACTION_COUNT = Pattern.compile(
+            "(?:me gusta|comentarios|compartir|likes?|comments?|share)\\s+\\d.*|" +
+            "\\d[\\d.,]*[km]?\\s+(?:me gusta|likes?|comentarios|comments?)");
         boolean feedHeader;
+        boolean feedSelected;
         boolean homeSelected;
         boolean otherTab;
         boolean editing;
@@ -588,11 +638,13 @@ public final class FocusService extends AccessibilityService {
         private void inspectLabel(CharSequence text, boolean selected) {
             if (text == null) return;
             String label = text.toString().trim().toLowerCase(java.util.Locale.ROOT);
+            videoAction |= VIDEO_ACTION_COUNT.matcher(label).matches();
             int separator = label.indexOf(',');
             if (separator >= 0) label = label.substring(0, separator).trim();
             switch (label) {
                 case "para ti": case "for you": case "siguiendo": case "following":
                     feedHeader = true;
+                    feedSelected |= selected;
                     break;
                 case "inicio": case "home":
                     homeSelected |= selected;
