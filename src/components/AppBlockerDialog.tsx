@@ -9,6 +9,7 @@ import {
 } from '../types';
 import {
   APP_BLOCK_CATEGORIES,
+  SCHEDULE_DAY_KEYS,
   TIMER_PRESETS_MINUTES,
 } from '../data/initialData';
 import { TRANSLATIONS } from '../i18n';
@@ -26,6 +27,20 @@ interface AppBlockerDialogProps {
   onClose: () => void;
 }
 
+function websiteDomain(value: string): string | null {
+  const input = value.trim();
+  if (!input || /\s/.test(input)) return null;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`);
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    const domain = url.hostname.replace(/\.$/, '').replace(/^www\./, '');
+    return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(domain)
+      && domain.length <= 253 ? domain : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AppBlockerDialog({
   open,
   method,
@@ -39,6 +54,9 @@ export function AppBlockerDialog({
     appBlock.categories
   );
   const [apps, setApps] = useState<string[]>(appBlock.apps);
+  const [websites, setWebsites] = useState<string[]>(appBlock.websites);
+  const [websiteInput, setWebsiteInput] = useState('');
+  const [websiteError, setWebsiteError] = useState(false);
   const [installedApps, setInstalledApps] = useState<InstalledAppItem[]>([]);
   const [query, setQuery] = useState('');
 
@@ -54,6 +72,9 @@ export function AppBlockerDialog({
     if (open) {
       setCategories(appBlock.categories);
       setApps(appBlock.apps);
+      setWebsites(appBlock.websites);
+      setWebsiteInput('');
+      setWebsiteError(false);
       setQuery('');
       setTimerMinutes(appBlock.timerMinutes);
       setScheduleDays(appBlock.scheduleDays);
@@ -118,11 +139,39 @@ export function AppBlockerDialog({
     (item) => item.label.toLowerCase() === normalizedQuery
   );
 
-  const hasTarget = categories.length > 0 || apps.length > 0;
+  const enteredWebsite = websiteDomain(websiteInput);
+  const websitesToSave = enteredWebsite && !websites.includes(enteredWebsite)
+    ? [...websites, enteredWebsite] : websites;
+  const suggestedDomains = new Set<string>();
+  const selectedApps = new Set(apps.map((app) => app.toLowerCase()));
+  for (const app of installedApps) {
+    if (!selectedApps.has(app.packageName) && !selectedApps.has(app.label.toLowerCase())) continue;
+    for (const host of app.verifiedDomains ?? []) {
+      const domain = websiteDomain(host);
+      if (domain && !websitesToSave.includes(domain)) suggestedDomains.add(domain);
+    }
+  }
+  if (['com.twitter.android', 'twitter', 'x'].some((app) => selectedApps.has(app))) {
+    for (const domain of ['x.com', 'twitter.com']) {
+      if (!websitesToSave.includes(domain)) suggestedDomains.add(domain);
+    }
+  }
+
+  const addWebsite = () => {
+    if (!enteredWebsite) {
+      setWebsiteError(true);
+      return;
+    }
+    setWebsites(websitesToSave);
+    setWebsiteInput('');
+    setWebsiteError(false);
+  };
+
+  const hasTarget = categories.length > 0 || apps.length > 0 || websitesToSave.length > 0;
   const requiresPassword = appBlock.enabled && appBlock.method === 'password';
   const canChange = !requiresPassword || currentPassword === appBlock.password;
   const canSave =
-    hasTarget && canChange &&
+    hasTarget && canChange && (!websiteInput.trim() || Boolean(enteredWebsite)) &&
     (method !== 'password' || (password.trim().length >= 4 || (requiresPassword && password.trim() === ''))) &&
     (method !== 'schedule' || scheduleDays.length > 0);
 
@@ -277,6 +326,76 @@ export function AppBlockerDialog({
             )}
           </div>
 
+          <div className="space-y-2.5 pt-2 border-t border-black/8 dark:border-white/8">
+            <label htmlFor="blocked-website" className="block text-xs font-medium text-black/75 dark:text-white/75">
+              {t.websitesLabel}
+            </label>
+            <p id="blocked-website-hint" className="text-[11px] text-black/55 dark:text-white/55">
+              {t.websitesHint}
+            </p>
+            <div className="flex gap-2">
+              <input
+                id="blocked-website"
+                type="text"
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="example.com"
+                value={websiteInput}
+                aria-describedby={websiteError ? 'blocked-website-error' : 'blocked-website-hint'}
+                aria-invalid={websiteError}
+                onChange={(e) => {
+                  setWebsiteInput(e.target.value);
+                  setWebsiteError(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && websiteInput.trim()) {
+                    e.preventDefault();
+                    addWebsite();
+                  }
+                }}
+                className="min-w-0 flex-1 min-h-[42px] border border-black/15 dark:border-white/15 bg-white dark:bg-[#121212] px-3 text-xs"
+              />
+              <button
+                type="button"
+                onClick={addWebsite}
+                disabled={!websiteInput.trim()}
+                className="min-h-[42px] px-3 border border-black dark:border-white bg-black text-white dark:bg-white dark:text-black text-xs font-medium disabled:opacity-40"
+              >
+                {t.addAppButton}
+              </button>
+            </div>
+            {websiteError && <p id="blocked-website-error" role="alert" className="text-xs">{t.invalidWebsite}</p>}
+            {(websites.length > 0 || suggestedDomains.size > 0) && (
+              <div className="flex flex-wrap gap-1.5">
+                {websites.map((domain) => (
+                  <button
+                    key={domain}
+                    type="button"
+                    aria-label={t.removeWebsite(domain)}
+                    onClick={() => setWebsites((prev) => prev.filter((item) => item !== domain))}
+                    className="min-h-[34px] max-w-full px-2.5 border border-black dark:border-white bg-black text-white dark:bg-white dark:text-black text-xs font-medium flex items-center gap-1.5"
+                  >
+                    <span className="truncate">{domain}</span>
+                    <X className="h-3 w-3 shrink-0" />
+                  </button>
+                ))}
+                {[...suggestedDomains].sort().map((domain) => (
+                  <button
+                    key={domain}
+                    type="button"
+                    aria-label={t.addWebsiteSuggestion(domain)}
+                    onClick={() => setWebsites((prev) => [...prev, domain])}
+                    className="min-h-[34px] max-w-full px-2.5 border border-black/15 dark:border-white/15 text-xs font-medium flex items-center gap-1.5"
+                  >
+                    <Plus className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{domain}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Method-Specific Configuration */}
           {method === 'timer' && (
             <div className="space-y-2.5 pt-2 border-t border-black/8 dark:border-white/8">
@@ -319,7 +438,7 @@ export function AppBlockerDialog({
                   {t.daysLabel}
                 </span>
                 <div className="grid grid-cols-7 gap-1.5">
-                  {weekdays.map((day) => {
+                  {SCHEDULE_DAY_KEYS.map((day, index) => {
                     const active = scheduleDays.includes(day);
                     return (
                       <button
@@ -332,7 +451,7 @@ export function AppBlockerDialog({
                             : 'bg-white dark:bg-[#121212] border-black/12 dark:border-white/12 text-black/70 dark:text-white/70'
                         }`}
                       >
-                        {day}
+                        {weekdays[index]}
                       </button>
                     );
                   })}
@@ -414,6 +533,7 @@ export function AppBlockerDialog({
                   method,
                   categories,
                   apps,
+                  websites: websitesToSave,
                   timerMinutes,
                   timerEndsAt:
                     method === 'timer'

@@ -39,6 +39,7 @@ export const TRANSLATIONS: Record<
       ) => string;
       appBlockActivePassword: (targetSummary: string) => string;
       appCountLabel: (count: number) => string;
+      websiteCountLabel: (count: number) => string;
       methodTimer: string;
       methodSchedule: string;
       methodPassword: string;
@@ -95,6 +96,11 @@ export const TRANSLATIONS: Record<
         browsers: string;
       };
       deviceAppsLabel: string;
+      websitesLabel: string;
+      websitesHint: string;
+      invalidWebsite: string;
+      addWebsiteSuggestion: (domain: string) => string;
+      removeWebsite: (domain: string) => string;
       searchOrAddPlaceholder: string;
       addAppButton: string;
       nativeAppsEmptyHint: string;
@@ -170,9 +176,9 @@ export const TRANSLATIONS: Record<
       cancelRequest: 'Cancelar solicitud',
       strictPinActiveHint:
         'Necesitarás tu PIN para desactivar Focus o cambiar el modo.',
-      appBlockTitle: 'Bloquear apps',
+      appBlockTitle: 'Bloquear apps y webs',
       appBlockDesc:
-        'Bloqueador independiente para aplicaciones concretas, aparte del límite de scroll.',
+        'Bloquea apps y sitios web en navegadores compatibles.',
       appBlockActiveTimer: (mins, targetSummary) =>
         `Activo · Temporizador de ${mins} min · ${targetSummary}`,
       appBlockActiveSchedule: (start, end, targetSummary) =>
@@ -181,6 +187,7 @@ export const TRANSLATIONS: Record<
         `Activo · Con contraseña · ${targetSummary}`,
       appCountLabel: (count) =>
         count === 1 ? '1 app' : `${count} apps`,
+      websiteCountLabel: (count) => count === 1 ? '1 web' : `${count} webs`,
       methodTimer: 'Temporizador',
       methodSchedule: 'Horario',
       methodPassword: 'Con contraseña',
@@ -227,9 +234,9 @@ export const TRANSLATIONS: Record<
       close: 'Cerrar',
     },
     appBlockDialog: {
-      titleTimer: 'Bloquear apps · Temporizador',
-      titleSchedule: 'Bloquear apps · Horario',
-      titlePassword: 'Bloquear apps · Con contraseña',
+      titleTimer: 'Bloquear apps y webs · Temporizador',
+      titleSchedule: 'Bloquear apps y webs · Horario',
+      titlePassword: 'Bloquear apps y webs · Con contraseña',
       categoriesLabel: 'Bloquear por categoría',
       categoriesHint: 'Aplica a todas las apps de esa categoría en tu dispositivo.',
       categories: {
@@ -239,6 +246,11 @@ export const TRANSLATIONS: Record<
         browsers: 'Navegadores',
       },
       deviceAppsLabel: 'Apps del dispositivo',
+      websitesLabel: 'Sitios web',
+      websitesHint: 'Añade un enlace o dominio. Focus detecta el dominio y sus subdominios en la barra de direcciones de navegadores compatibles.',
+      invalidWebsite: 'Introduce un dominio o un enlace web válido.',
+      addWebsiteSuggestion: (domain) => `Añadir ${domain}`,
+      removeWebsite: (domain) => `Quitar ${domain}`,
       searchOrAddPlaceholder: 'Buscar o escribir nombre de app…',
       addAppButton: 'Añadir',
       nativeAppsEmptyHint:
@@ -251,7 +263,7 @@ export const TRANSLATIONS: Record<
       passwordLabel: 'Contraseña de desbloqueo',
       passwordPlaceholder: 'Mínimo 4 caracteres',
       passwordHint:
-        'La contraseña se mantiene solo en este bloqueador independiente de apps.',
+        'La contraseña protege los cambios en este bloqueo de apps y webs.',
       activateBlock: 'Guardar bloqueo',
       disableBlock: 'Desactivar bloqueo',
       close: 'Cerrar',
@@ -328,9 +340,9 @@ export const TRANSLATIONS: Record<
       cancelRequest: 'Cancel request',
       strictPinActiveHint:
         'You will need your PIN to turn off Focus or change modes.',
-      appBlockTitle: 'Block apps',
+      appBlockTitle: 'Block apps and websites',
       appBlockDesc:
-        'Independent blocker for specific apps, separate from the daily scroll limit.',
+        'Block apps and websites in supported browsers.',
       appBlockActiveTimer: (mins, targetSummary) =>
         `Active · ${mins} min timer · ${targetSummary}`,
       appBlockActiveSchedule: (start, end, targetSummary) =>
@@ -339,6 +351,7 @@ export const TRANSLATIONS: Record<
         `Active · Password lock · ${targetSummary}`,
       appCountLabel: (count) =>
         count === 1 ? '1 app' : `${count} apps`,
+      websiteCountLabel: (count) => count === 1 ? '1 website' : `${count} websites`,
       methodTimer: 'Timer',
       methodSchedule: 'Schedule',
       methodPassword: 'With password',
@@ -384,9 +397,9 @@ export const TRANSLATIONS: Record<
       close: 'Close',
     },
     appBlockDialog: {
-      titleTimer: 'Block apps · Timer',
-      titleSchedule: 'Block apps · Schedule',
-      titlePassword: 'Block apps · With password',
+      titleTimer: 'Block apps and websites · Timer',
+      titleSchedule: 'Block apps and websites · Schedule',
+      titlePassword: 'Block apps and websites · With password',
       categoriesLabel: 'Block by category',
       categoriesHint: 'Applies to all apps in that category on your device.',
       categories: {
@@ -396,6 +409,11 @@ export const TRANSLATIONS: Record<
         browsers: 'Browsers',
       },
       deviceAppsLabel: 'Device apps',
+      websitesLabel: 'Websites',
+      websitesHint: 'Add a link or domain. Focus detects the domain and its subdomains in the address bar of supported browsers.',
+      invalidWebsite: 'Enter a valid domain or web link.',
+      addWebsiteSuggestion: (domain) => `Add ${domain}`,
+      removeWebsite: (domain) => `Remove ${domain}`,
       searchOrAddPlaceholder: 'Search or type an app name…',
       addAppButton: 'Add',
       nativeAppsEmptyHint:
@@ -408,7 +426,7 @@ export const TRANSLATIONS: Record<
       passwordLabel: 'Unlock password',
       passwordPlaceholder: 'At least 4 characters',
       passwordHint:
-        'Password lock remains only in this independent app blocker.',
+        'The password protects changes to this app and website block.',
       activateBlock: 'Save block',
       disableBlock: 'Turn off block',
       close: 'Close',

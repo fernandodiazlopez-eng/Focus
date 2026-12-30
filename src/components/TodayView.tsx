@@ -71,6 +71,9 @@ export function TodayView({
     if (config.appBlock.apps.length > 0) {
       parts.push(t.appCountLabel(config.appBlock.apps.length));
     }
+    if (config.appBlock.websites.length > 0) {
+      parts.push(t.websiteCountLabel(config.appBlock.websites.length));
+    }
     const targetSummary = parts.join(' · ');
     if (config.appBlock.method === 'timer') {
       appBlockStatusText = t.appBlockActiveTimer(

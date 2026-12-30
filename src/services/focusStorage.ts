@@ -97,6 +97,9 @@ export function loadConfig(): FocusConfig {
           apps: Array.isArray(parsed.appBlock?.apps)
             ? parsed.appBlock.apps
             : [],
+          websites: Array.isArray(parsed.appBlock?.websites)
+            ? parsed.appBlock.websites.filter((site): site is string => typeof site === 'string')
+            : [],
         },
       };
       return reconcileConfig(merged);

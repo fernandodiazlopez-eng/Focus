@@ -5,7 +5,10 @@ import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.verify.domain.DomainVerificationManager;
+import android.content.pm.verify.domain.DomainVerificationUserState;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -30,6 +33,26 @@ public final class MainActivity extends Activity {
     private static final String HOST = "focus.android.local";
     private StepReader stepReader;
     private WebView web;
+
+    private JSONArray verifiedDomains(String packageName) {
+        JSONArray domains = new JSONArray();
+        if (Build.VERSION.SDK_INT < 31) return domains;
+        DomainVerificationManager manager = getSystemService(DomainVerificationManager.class);
+        if (manager == null) return domains;
+        try {
+            DomainVerificationUserState state = manager.getDomainVerificationUserState(packageName);
+            if (state != null) {
+                state.getHostToStateMap().forEach((host, status) -> {
+                    if (status == DomainVerificationUserState.DOMAIN_STATE_VERIFIED) {
+                        domains.put(host.startsWith("*.") ? host.substring(2) : host);
+                    }
+                });
+            }
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // The app may have been uninstalled after listing its launcher activity.
+        }
+        return domains;
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -183,6 +206,7 @@ public final class MainActivity extends Activity {
                 FocusState.put(app, "packageName", info.packageName);
                 FocusState.put(app, "label", entry.loadLabel(getPackageManager()).toString());
                 FocusState.put(app, "category", FocusService.category(info));
+                FocusState.put(app, "verifiedDomains", verifiedDomains(info.packageName));
                 apps.put(app);
             }
             return apps.toString();

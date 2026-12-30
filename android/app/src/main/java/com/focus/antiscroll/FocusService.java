@@ -143,10 +143,22 @@ public final class FocusService extends AccessibilityService {
         JSONObject config = FocusState.config(this);
         long now = System.currentTimeMillis();
 
-        if (blocksApp(config.optJSONObject("appBlock"), app, now)) {
-            hideExploreShield();
-            intervene(elapsed, true, root, app);
-            return;
+        JSONObject block = config.optJSONObject("appBlock");
+        if (block != null && block.optBoolean("enabled") && activeRule(block, now)) {
+            if (blocksApp(block, app)) {
+                hideExploreShield();
+                intervene(elapsed, true, root, app);
+                return;
+            }
+            if (BrowserWebsite.isBlocked(root, app, block.optJSONArray("websites"))) {
+                hideExploreShield();
+                if (elapsed - lastIntervention >= 700) {
+                    lastIntervention = elapsed;
+                    if (!performGlobalAction(GLOBAL_ACTION_BACK)) performGlobalAction(GLOBAL_ACTION_HOME);
+                    Toast.makeText(this, R.string.website_blocked, Toast.LENGTH_SHORT).show();
+                }
+                return;
+            }
         }
 
         if (!FocusState.enabled(config, now)) {
@@ -680,17 +692,19 @@ public final class FocusService extends AccessibilityService {
         return false;
     }
 
-    private boolean blocksApp(JSONObject block, String app, long now) {
-        if (block == null || !block.optBoolean("enabled") || !isEligible(this, app)) return false;
-        boolean selected = contains(block.optJSONArray("apps"), app);
+    private boolean blocksApp(JSONObject block, String app) {
+        JSONArray apps = block.optJSONArray("apps");
+        JSONArray categories = block.optJSONArray("categories");
+        if ((apps == null || apps.length() == 0) && (categories == null || categories.length() == 0)) return false;
+        if (!isEligible(this, app)) return false;
+        if (contains(apps, app)) return true;
         try {
             ApplicationInfo info = getPackageManager().getApplicationInfo(app, 0);
-            selected = selected || contains(block.optJSONArray("apps"), info.loadLabel(getPackageManager()).toString())
-                || contains(block.optJSONArray("categories"), category(info));
+            return contains(apps, info.loadLabel(getPackageManager()).toString()) ||
+                contains(categories, category(info));
         } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
-            return selected && activeRule(block, now);
+            return false;
         }
-        return selected && activeRule(block, now);
     }
 
     private static boolean activeRule(JSONObject block, long now) {

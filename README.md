@@ -1,10 +1,10 @@
 # Focus para Android
 
-Focus limita el scroll infinito en Instagram, TikTok y YouTube y conserva el acceso a mensajes y búsqueda en las pantallas compatibles. También permite bloquear apps completas por temporizador, por horario semanal o con contraseña.
+Focus limita el scroll infinito en Instagram, TikTok y YouTube y conserva el acceso a mensajes y búsqueda en las pantallas compatibles. También permite bloquear apps completas y sitios web por temporizador, por horario semanal o con contraseña.
 
 **Android · Anti-scroll en pruebas · Español e inglés**
 
-La versión 0.1.29 detecta Inicio al abrir o recuperar Instagram y abre el feed Siguiendo cuando el selector está disponible. Incluye la pantalla de Hábitos con rachas de Focus activo, Buen horario y Dar una vuelta. La versión web comparte la interfaz. El bloqueo y la lectura de actividad del dispositivo requieren Android.
+La versión 0.1.39 añade sitios web al bloqueo por temporizador, horario o contraseña. La pantalla de Hábitos incluye las rachas de Focus activo, Buen horario y Dar una vuelta. La versión web comparte la interfaz. El bloqueo y la lectura de actividad del dispositivo requieren Android.
 
 [Cómo funciona](#cómo-funciona) · [Compilar la APK](#compilar-la-apk-de-prueba) · [Reportar un fallo](https://github.com/fernandodiazlopez-eng/Focus/issues/new)
 
@@ -15,6 +15,7 @@ La versión 0.1.29 detecta Inicio al abrir o recuperar Instagram y abre el feed 
 - **Hasta 30 minutos de scroll al día** permite dos bloques de 15 minutos con una pausa de dos horas entre ellos. El límite se reinicia a medianoche.
 - **Sin scroll** bloquea los feeds compatibles desde el primer segundo.
 - En ambos casos eliges si para desactivar Focus prefieres esperar 15 minutos o introducir un PIN.
+- **Bloquear apps y webs** aplica la misma regla a las apps y los dominios que añadas. Puedes pegar un enlace completo o usar los dominios verificados que sugiere Android. Focus detecta el dominio y sus subdominios en la barra de direcciones de los navegadores compatibles, como Chrome. Las vistas integradas y los navegadores que no muestran el dominio a Accesibilidad pueden quedar fuera del bloqueo.
 - **Hábitos** muestra tus rachas y te avisa si pierdes una. Tras dos días, Focus puede recordarte que la retomes si sigue pendiente. Los avisos requieren permiso de notificaciones.
 
 El anti-scroll está en pruebas. Focus usa el servicio de Accesibilidad de Android, con autorización, para identificar la aplicación abierta y reconocer los controles de las pantallas compatibles. La detección puede variar según la versión de cada red y el dispositivo. La versión actual se ha probado en un Pixel 8a.

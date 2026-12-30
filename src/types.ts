@@ -11,6 +11,7 @@ export interface InstalledAppItem {
   packageName: string;
   label: string;
   category?: AppBlockCategory;
+  verifiedDomains?: string[];
 }
 
 export interface IndependentAppBlock {
@@ -18,6 +19,7 @@ export interface IndependentAppBlock {
   method: AppBlockMethod;
   categories: AppBlockCategory[];
   apps: string[];
+  websites: string[];
   timerMinutes: number;
   timerEndsAt: number | null;
   scheduleDays: string[];

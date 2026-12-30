@@ -19,6 +19,7 @@ export const APP_BLOCK_CATEGORIES: AppBlockCategory[] = [
 ];
 
 export const TIMER_PRESETS_MINUTES = [30, 60, 120, 240];
+export const SCHEDULE_DAY_KEYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 export const DEFAULT_CONFIG: FocusConfig = {
   status: 'inactive',
@@ -31,9 +32,10 @@ export const DEFAULT_CONFIG: FocusConfig = {
     method: 'timer',
     categories: [],
     apps: [],
+    websites: [],
     timerMinutes: 60,
     timerEndsAt: null,
-    scheduleDays: ['L', 'M', 'X', 'J', 'V'],
+    scheduleDays: SCHEDULE_DAY_KEYS.slice(0, 5),
     scheduleStart: '09:00',
     scheduleEnd: '14:00',
     password: '',
